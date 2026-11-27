@@ -1,0 +1,1025 @@
+{
+  "generated_at": "2026-11-27T20:28:36",
+  "demo_clock": "Fri, 27 Nov 2026 09:00 AM",
+  "config": {
+    "llm": "none",
+    "llm_available": false,
+    "embedder": "hashing-768",
+    "python": "3.13.18",
+    "emails": 47,
+    "ingest_seconds": 1.11
+  },
+  "classification": {
+    "accuracy": 1.0,
+    "n": 47,
+    "per_category": {
+      "Academic": "2/2",
+      "Administrative": "6/6",
+      "Assignment": "4/4",
+      "College Notices": "2/2",
+      "Examination": "4/4",
+      "Meetings and Events": "9/9",
+      "Personal": "2/2",
+      "Placement and Internship": "7/7",
+      "Promotional": "4/4",
+      "Spam or Unimportant": "7/7"
+    },
+    "errors": []
+  },
+  "importance": {
+    "important_detection": {
+      "precision": 0.958,
+      "recall": 0.958,
+      "f1": 0.958,
+      "tp": 23,
+      "fp": 1,
+      "fn": 1
+    },
+    "important_accuracy": 0.957,
+    "priority_exact_accuracy": 0.872,
+    "priority_within_one_level": 1.0,
+    "confusion": {
+      "Critical->Critical": 7,
+      "High->Critical": 1,
+      "High->High": 15,
+      "High->Medium": 1,
+      "Low->Low": 13,
+      "Low->Medium": 1,
+      "Medium->High": 1,
+      "Medium->Low": 2,
+      "Medium->Medium": 6
+    },
+    "errors": [
+      {
+        "email": "demo-017",
+        "expected": "Medium",
+        "got": "High",
+        "score": 45
+      },
+      {
+        "email": "demo-023",
+        "expected": "High",
+        "got": "Medium",
+        "score": 43
+      },
+      {
+        "email": "demo-027",
+        "expected": "Medium",
+        "got": "Low",
+        "score": 21
+      },
+      {
+        "email": "demo-028",
+        "expected": "Medium",
+        "got": "Low",
+        "score": 57
+      },
+      {
+        "email": "demo-040",
+        "expected": "Low",
+        "got": "Medium",
+        "score": 29
+      },
+      {
+        "email": "demo-041",
+        "expected": "High",
+        "got": "Critical",
+        "score": 76
+      }
+    ]
+  },
+  "security": {
+    "spam": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "tp": 3,
+      "fp": 0,
+      "fn": 0
+    },
+    "phishing": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "tp": 4,
+      "fp": 0,
+      "fn": 0
+    },
+    "promotional": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "tp": 4,
+      "fp": 0,
+      "fn": 0
+    },
+    "false_positive_rate": 0.0,
+    "promotional_flagged_as_spam": 0,
+    "label_accuracy": 1.0,
+    "errors": []
+  },
+  "deadlines": {
+    "extraction": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "tp": 36,
+      "fp": 0,
+      "fn": 0
+    },
+    "date_time_exact_accuracy": 1.0,
+    "date_day_accuracy_on_matched": 1.0,
+    "verification_flag_accuracy": 0.972,
+    "change_detection": "3/3",
+    "conflicts_flagged": 1,
+    "errors": []
+  },
+  "actions": {
+    "action_recall": 0.953,
+    "found": 41,
+    "expected": 43,
+    "emails_without_expected_actions": 17,
+    "of_which_got_tasks": 2,
+    "tasks_on_spam_or_phishing": 0,
+    "errors": [
+      {
+        "email": "demo-030",
+        "missing_action": "register"
+      },
+      {
+        "email": "demo-047",
+        "missing_action": "register"
+      }
+    ],
+    "spurious": [
+      {
+        "email": "demo-022",
+        "tasks": [
+          "Prepare for Operating Systems (OS) examination"
+        ]
+      },
+      {
+        "email": "demo-025",
+        "tasks": [
+          "Attend - Guest lecture on Cloud Computing"
+        ]
+      }
+    ]
+  },
+  "ranking": {
+    "ndcg_at_10": 0.919,
+    "pairwise_order_agreement": 0.776,
+    "urgent_task_precision": 0.75,
+    "urgent_tasks": 4,
+    "critical_emails_with_task_this_week": "7/7",
+    "bucket_sizes": {
+      "Do now": 3,
+      "Complete today": 1,
+      "Complete this week": 17,
+      "Can wait": 16,
+      "Needs clarification": 13
+    },
+    "top5": [
+      {
+        "title": "Attend Class Representatives Meeting",
+        "bucket": "Do now",
+        "score": 77.0
+      },
+      {
+        "title": "Bring lab record",
+        "bucket": "Do now",
+        "score": 85.5
+      },
+      {
+        "title": "Prepare for Compiler Design viva",
+        "bucket": "Do now",
+        "score": 85.5
+      },
+      {
+        "title": "Send Rahul Verma the OS notes for units 3 and 4",
+        "bucket": "Complete today",
+        "score": 73.5
+      },
+      {
+        "title": "Submit the examination form",
+        "bucket": "Complete this week",
+        "score": 80.2
+      }
+    ]
+  },
+  "briefing": {
+    "checks": {
+      "new_emails": true,
+      "important": true,
+      "promotional": true,
+      "suspicious": true,
+      "top_priorities_from_critical_or_high_emails": false,
+      "security_alerts_match_labels": true,
+      "changes_reported": true
+    },
+    "score": 0.857,
+    "expected_counts": {
+      "new_emails": 18,
+      "important": 10,
+      "promotional": 1,
+      "suspicious": 2
+    },
+    "got_counts": {
+      "new_emails": 18,
+      "important": 10,
+      "promotional": 1,
+      "suspicious": 2,
+      "needs_reply": 3
+    }
+  },
+  "reply_drafts": {
+    "relevance_score": 0.833,
+    "cases": [
+      {
+        "email": "demo-031",
+        "intent": "accept",
+        "not_sent": true,
+        "mentions_subject": true,
+        "intent_wording": true,
+        "greeting": true,
+        "no_invented_dates": true
+      },
+      {
+        "email": "demo-007",
+        "intent": "accept",
+        "not_sent": true,
+        "mentions_subject": true,
+        "intent_wording": true,
+        "greeting": true,
+        "no_invented_dates": true
+      },
+      {
+        "email": "demo-018",
+        "intent": "professional",
+        "not_sent": true,
+        "mentions_subject": true,
+        "intent_wording": true,
+        "greeting": true,
+        "no_invented_dates": true
+      },
+      {
+        "email": "demo-025",
+        "intent": "clarify",
+        "not_sent": true,
+        "mentions_subject": true,
+        "intent_wording": true,
+        "greeting": true,
+        "no_invented_dates": true
+      },
+      {
+        "email": "demo-006",
+        "intent": "decline",
+        "not_sent": true,
+        "mentions_subject": true,
+        "intent_wording": true,
+        "greeting": true,
+        "no_invented_dates": true
+      },
+      {
+        "email": "demo-009",
+        "intent": "follow_up",
+        "not_sent": true,
+        "mentions_subject": true,
+        "intent_wording": true,
+        "greeting": true,
+        "no_invented_dates": false
+      }
+    ],
+    "refuses_phishing_reply": true
+  },
+  "rag": {
+    "retrieval_recall_at_5": 0.701,
+    "retrieval_mrr": 0.759,
+    "retrieval_cases": 27
+  },
+  "qa": {
+    "cases": 28,
+    "answer_accuracy": 1.0,
+    "citation_recall": 0.964,
+    "faithfulness": 0.994,
+    "task_completion_rate": 1.0,
+    "median_latency_ms": 7.5,
+    "rows": [
+      {
+        "id": "qa01",
+        "question": "When is the DBMS assignment due?",
+        "intent": "deadline_query",
+        "tools": [
+          "get_upcoming_deadlines",
+          "retrieve_email_context"
+        ],
+        "answer_correct": true,
+        "citation_recall": 1.0,
+        "faithfulness": 1.0,
+        "completed": true,
+        "latency_ms": 13.9,
+        "answer_preview": "Next: DBMS Assignment 3 - due Sat, 05 Dec 2026 11:59 PM (in 8 days).\n- DBMS Assignment 3: due Sat, 05 Dec 2026 11:59 PM (in 8 days) [1] - extended; previously Wed, 02 Dec 2026 11:59 PM [2]"
+      },
+      {
+        "id": "qa02",
+        "question": "What is my next deadline?",
+        "intent": "deadline_query",
+        "tools": [
+          "get_upcoming_deadlines",
+          "retrieve_email_context"
+        ],
+        "answer_correct": true,
+        "citation_recall": 1.0,
+        "faithfulness": 1.0,
+        "completed": true,
+        "latency_ms": 11.0,
+        "answer_preview": "Next: Registration: Infosys Campus Drive 2027 Batch - due Sun, 29 Nov 2026 06:00 PM (in 2 days).\n- Registration: Infosys Campus Drive 2027 Batch: due Sun, 29 Nov 2026 06:00 PM (in 2 days) [1]\n- End Semester Examination Form Submission: due Mon, 30 Nov 2026 05:00 PM (in 3 days) [2]\n- Smart India Hack"
+      },
+      {
+        "id": "qa03",
+        "question": "When is the next examination?",
+        "intent": "deadline_query",
+        "tools": [
+          "get_upcoming_deadlines",
+          "retrieve_email_context"
+        ],
+        "answer_correct": true,
+        "citation_recall": 1.0,
+        "faithfulness": 1.0,
+        "completed": true,
+        "latency_ms": 8.5,
+        "answer_preview": "Next: Compiler Design viva - on Sat, 28 Nov 2026 09:00 AM (tomorrow).\n- Compiler Design viva: on Sat, 28 Nov 2026 09:00 AM (tomorrow) [1]\n- Examination: Infosys Campus Drive 2027 Batch: on Fri, 04 Dec 2026 09:00 AM (in 7 days) [2]\n- Database Management Systems (DBMS) examination: on Tue, 08 Dec 2026"
+      },
+      {
+        "id": "qa04",
+        "question": "Which placement opportunities require action?",
+        "intent": "opportunities",
+        "tools": [
+          "get_important_emails",
+          "retrieve_email_context"
+        ],
+        "answer_correct": true,
+        "citation_recall": 1.0,
+        "faithfulness": 1.0,
+        "completed": true,
+        "latency_ms": 10.7,
+        "answer_preview": "Placement and internship emails in your inbox:\n- Training and Placement Office: \"Infosys Campus Drive 2027 Batch - Registration Open\" [Critical]; next date: Registration: Infosys Campus Drive 2027 Batch - Sun, 29 Nov 2026 06:00 PM [1]\n- Training and Placement Office: \"Shortlisted Candidates - TCS Di"
+      },
+      {
+        "id": "qa05",
+        "question": "What is the deadline for the email that was recently updated?",
+        "intent": "deadline_changes",
+        "tools": [
+          "detect_deadline_changes",
+          "retrieve_email_context"
+        ],
+        "answer_correct": true,
+        "citation_recall": 1.0,
+        "faithfulness": 1.0,
+        "completed": true,
+        "latency_ms": 11.2,
+        "answer_preview": "Yes. These deadlines/events changed (the latest notice is treated as the verified one):\n- Alumni Talk: Careers in Product Management (Sat, 28 Nov 2026 04:00 PM) was CANCELLED [1] -> [2]\n- Conflict: Placement Season 2027: registration and documents required says Sun, 06 Dec 2026 11:59 PM [3] but a la"
+      },
+      {
+        "id": "qa06",
+        "question": "When is the OS exam?",
+        "intent": "deadline_query",
+        "tools": [
+          "get_upcoming_deadlines",
+          "retrieve_email_context"
+        ],
+        "answer_correct": true,
+        "citation_recall": 1.0,
+        "faithfulness": 1.0,
+        "completed": true,
+        "latency_ms": 7.5,
+        "answer_preview": "Next: Operating Systems examination - on Fri, 11 Dec 2026 10:00 AM (in 14 days).\n- Operating Systems examination: on Fri, 11 Dec 2026 10:00 AM (in 14 days) [1] - postponed; previously Thu, 10 Dec 2026 10:00 AM [2]"
+      },
+      {
+        "id": "qa07",
+        "question": "What documents do I need for placement registration?",
+        "intent": "question",
+        "tools": [
+          "retrieve_email_context"
+        ],
+        "answer_correct": true,
+        "citation_recall": 1.0,
+        "faithfulness": 1.0,
+        "completed": true,
+        "latency_ms": 7.3,
+        "answer_preview": "Here is what your emails say:\n- Documents required for placement registration: Updated resume (PDF, one page); 10th and 12th mark sheets; All semester grade cards; College ID card; Two passport-size photographs [1]\n- Submit hard copies of the documents at the placement office after online registrati"
+      },
+      {
+        "id": "qa08",
+        "question": "What are the eligibility requirements mentioned in the internship emails?",
+        "intent": "question",
+        "tools": [
+          "retrieve_email_context"
+        ],
+        "answer_correct": true,
+        "citation_recall": 1.0,
+        "faithfulness": 1.0,
+        "completed": true,
+        "latency_ms": 6.9,
+        "answer_preview": "Here is what your emails say:\n- Eligibility criteria: Minimum 60% in 10th and 12th; CGPA of 6.5 or above; No active backlogs [1]\n- Eligibility: 3rd year B.Tech students with working knowledge of Python and SQL. [2]\n- Students who do not register will not be eligible for any campus drive this season."
+      },
+      {
+        "id": "qa09",
+        "question": "Did my college announce any workshop?",
+        "intent": "question",
+        "tools": [
+          "retrieve_email_context"
+        ],
+        "answer_correct": true,
+        "citation_recall": 1.0,
+        "faithfulness": 1.0,
+        "completed": true,
+        "latency_ms": 6.7,
+        "answer_preview": "Here is what your emails say:\n- The Department of CSE is organizing a hands-on workshop on Generative AI and RAG systems on 4 December 2026 from 10:00 AM to 4:00 PM in Lab 3. [1]\n- The Alumni Talk on Careers in Product Management scheduled for 28 November 2026 has been cancelled due to the speaker's"
+      },
+      {
+        "id": "qa10",
+        "question": "Summarize all emails received today.",
+        "intent": "summary",
+        "tools": [
+          "summarize_emails"
+        ],
+        "answer_correct": true,
+        "citation_recall": 1.0,
+        "faithfulness": 1.0,
+        "completed": true,
+        "latency_ms": 3.0,
+        "answer_preview": "Summary (today): 4 emails.\nBy priority: Medium: 2, Critical: 1, Low: 1\nPromotional: 1, spam: 0, phishing: 0\n- [Critical] Quick update: Tomorrow's viva for the Compiler Design lab has been moved to 9:00 AM. [1]\n- [Medium] Payment received - Examination fee: We have received your examination fee payme"
+      },
+      {
+        "id": "qa11",
+        "question": "Which emails require action this week?",
+        "intent": "weekly_tasks",
+        "tools": [
+          "get_upcoming_deadlines",
+          "search_important_emails",
+          "get_pending_actions",
+          "rank_tasks_by_priority"
+        ],
+        "answer_correct": true,
+        "citation_recall": 1.0,
+        "faithfulness": 0.933,
+        "completed": true,
+        "latency_ms": 28.7,
+        "answer_preview": "You have 24 dated tasks in the next 7 days, sorted by deadline:\n- Attend Class Representatives Meeting - Fri, 27 Nov 2026 03:00 PM (today) [Do now] [1]\n- Send Rahul Verma the OS notes for units 3 and 4 - Fri, 27 Nov 2026 11:00 PM (today) [Complete today] [2]\n- Bring lab record - Sat, 28 Nov 2026 09:"
+      },
+      {
+        "id": "qa12",
+        "question": "Did any deadline change?",
+        "intent": "deadline_changes",
+        "tools": [
+          "detect_deadline_changes",
+          "retrieve_email_context"
+        ],
+        "answer_correct": true,
+        "citation_recall": 1.0,
+        "faithfulness": 1.0,
+        "completed": true,
+        "latency_ms": 10.8,
+        "answer_preview": "Yes. These deadlines/events changed (the latest notice is treated as the verified one):\n- Alumni Talk: Careers in Product Management (Sat, 28 Nov 2026 04:00 PM) was CANCELLED [1] -> [2]\n- Conflict: Placement Season 2027: registration and documents required says Sun, 06 Dec 2026 11:59 PM [3] but a la"
+      },
+      {
+        "id": "qa13",
+        "question": "Find the email containing the fee submission instructions.",
+        "intent": "find_email",
+        "tools": [
+          "search_emails",
+          "retrieve_email_context"
+        ],
+        "answer_correct": true,
+        "citation_recall": 0.0,
+        "faithfulness": 1.0,
+        "completed": true,
+        "latency_ms": 14.5,
+        "answer_preview": "These emails match best:\n- \"End Semester Examination Form Submission - Last Date 30 November\" from Examination Cell <examcell@sitech.edu.in> (Fri, 20 Nov 2026 10:15 AM) [1]\n- \"Revised: DBMS Assignment 3 deadline extended\" from Prof. Neha Mehta <neha.mehta@sitech.edu.in> (Wed, 25 Nov 2026 04:00 PM) ["
+      },
+      {
+        "id": "qa14",
+        "question": "What did the placement department say about the interview?",
+        "intent": "question",
+        "tools": [
+          "retrieve_email_context"
+        ],
+        "answer_correct": true,
+        "citation_recall": 1.0,
+        "faithfulness": 1.0,
+        "completed": true,
+        "latency_ms": 6.8,
+        "answer_preview": "Here is what your emails say:\n- Students shortlisted for the interview should prepare their updated resumes and report to the placement office by 9:30 AM. [1]\n- The list of students shortlisted for the TCS Digital interview is attached. [1]\n- Documents required for placement registration: Updated re"
+      },
+      {
+        "id": "qa15",
+        "question": "When is the fee payment deadline?",
+        "intent": "deadline_query",
+        "tools": [
+          "get_upcoming_deadlines",
+          "retrieve_email_context"
+        ],
+        "answer_correct": true,
+        "citation_recall": 1.0,
+        "faithfulness": 1.0,
+        "completed": true,
+        "latency_ms": 7.1,
+        "answer_preview": "Next: Fee Payment Reminder - due Sat, 05 Dec 2026 11:59 PM (in 8 days).\n- Fee Payment Reminder: due Sat, 05 Dec 2026 11:59 PM (in 8 days) [1]"
+      },
+      {
+        "id": "qa16",
+        "question": "When is the TCS interview?",
+        "intent": "deadline_query",
+        "tools": [
+          "get_upcoming_deadlines",
+          "retrieve_email_context"
+        ],
+        "answer_correct": true,
+        "citation_recall": 1.0,
+        "faithfulness": 1.0,
+        "completed": true,
+        "latency_ms": 7.5,
+        "answer_preview": "Next: Shortlisted Candidates - TCS Digital Interview - on Mon, 30 Nov 2026 10:00 AM (in 3 days).\n- Shortlisted Candidates - TCS Digital Interview: on Mon, 30 Nov 2026 10:00 AM (in 3 days) [1]"
+      },
+      {
+        "id": "qa17",
+        "question": "Where is the Generative AI workshop held?",
+        "intent": "question",
+        "tools": [
+          "retrieve_email_context"
+        ],
+        "answer_correct": true,
+        "citation_recall": 1.0,
+        "faithfulness": 1.0,
+        "completed": true,
+        "latency_ms": 6.3,
+        "answer_preview": "Here is what your emails say:\n- The Department of CSE is organizing a hands-on workshop on Generative AI and RAG systems on 4 December 2026 from 10:00 AM to 4:00 PM in Lab 3. [1]\n- The internal round of the Smart India Hackathon will be held on 7 December 2026. [2]\n- A guest lecture on \"Cloud Native"
+      },
+      {
+        "id": "qa18",
+        "question": "What is the stipend for the ZenTech internship?",
+        "intent": "question",
+        "tools": [
+          "retrieve_email_context"
+        ],
+        "answer_correct": true,
+        "citation_recall": 1.0,
+        "faithfulness": 1.0,
+        "completed": true,
+        "latency_ms": 5.8,
+        "answer_preview": "Here is what your emails say:\n- We are pleased to inform you that you have been selected for the Software Engineering Internship at ZenTech Solutions (January to June 2027, stipend Rs. 25,000 per month). [1]\n- Please confirm your acceptance by replying to this email by 2 December 2026. [1]\n- DataWav"
+      },
+      {
+        "id": "qa19",
+        "question": "What do I need to bring for the project review meeting?",
+        "intent": "question",
+        "tools": [
+          "retrieve_email_context"
+        ],
+        "answer_correct": true,
+        "citation_recall": 1.0,
+        "faithfulness": 1.0,
+        "completed": true,
+        "latency_ms": 6.4,
+        "answer_preview": "Here is what your emails say:\n- Our next project review meeting is scheduled for Monday, 30 November 2026 at 11:00 AM in the Project Lab. [1]\n- Please bring your progress report and be ready to present the current status in 10 minutes. [1]\n- A meeting for the NSS winter camp volunteers will be held "
+      },
+      {
+        "id": "qa20",
+        "question": "What is the capital of France?",
+        "intent": "question",
+        "tools": [
+          "retrieve_email_context"
+        ],
+        "answer_correct": true,
+        "citation_recall": 1.0,
+        "faithfulness": 1.0,
+        "completed": true,
+        "latency_ms": 6.7,
+        "answer_preview": "I could not find any email that supports an answer to this question."
+      },
+      {
+        "id": "qa21",
+        "question": "What is the late fee for the examination form?",
+        "intent": "question",
+        "tools": [
+          "retrieve_email_context"
+        ],
+        "answer_correct": true,
+        "citation_recall": 1.0,
+        "faithfulness": 1.0,
+        "completed": true,
+        "latency_ms": 5.4,
+        "answer_preview": "Here is what your emails say:\n- All students must submit the examination form along with the examination fee of Rs. 1500 on or before 30 November 2026, 5:00 PM. [1]\n- The End Semester Examination (December 2026) form submission is now open on the student portal (portal.sitech.edu.in). [1]"
+      },
+      {
+        "id": "qa22",
+        "question": "Is the alumni talk on product management still happening?",
+        "intent": "question",
+        "tools": [
+          "retrieve_email_context"
+        ],
+        "answer_correct": true,
+        "citation_recall": 1.0,
+        "faithfulness": 1.0,
+        "completed": true,
+        "latency_ms": 6.2,
+        "answer_preview": "Here is what your emails say:\n- The Alumni Talk on Careers in Product Management scheduled for 28 November 2026 has been cancelled due to the speaker's unavailability. [1]\n- We are happy to invite you to an Alumni Talk on Careers in Product Management by Ms. Priya Nair (Batch of 2016) on 28 November"
+      },
+      {
+        "id": "qa23",
+        "question": "Which emails need my response?",
+        "intent": "unanswered",
+        "tools": [
+          "detect_unanswered_emails"
+        ],
+        "answer_correct": true,
+        "citation_recall": 1.0,
+        "faithfulness": 1.0,
+        "completed": true,
+        "latency_ms": 4.3,
+        "answer_preview": "3 emails are waiting for your response:\n- \"Coming home this weekend?\" from Mom <sunita.sharma@familymail.in> (Thu, 26 Nov 2026 08:15 PM, Medium) [1]\n- \"Internship Offer - Software Engineering Intern\" from ZenTech Solutions HR <hr@zentech-solutions.in> (Thu, 26 Nov 2026 04:20 PM, Critical) [2]\n- \"Wor"
+      },
+      {
+        "id": "qa24",
+        "question": "What should I do first?",
+        "intent": "next_actions",
+        "tools": [
+          "get_next_best_actions",
+          "detect_unanswered_emails"
+        ],
+        "answer_correct": true,
+        "citation_recall": 1.0,
+        "faithfulness": 0.895,
+        "completed": true,
+        "latency_ms": 24.5,
+        "answer_preview": "Start with \"Attend Class Representatives Meeting\" (Fri, 27 Nov 2026 03:00 PM (today)) because it is due today and the source email is Critical priority. Next: \"Bring lab record\".\n\nDO NOW (3)\n- Attend Class Representatives Meeting - Fri, 27 Nov 2026 03:00 PM (today); urgency Very high; score 77.0 [1]"
+      },
+      {
+        "id": "qa25",
+        "question": "Are there any phishing emails?",
+        "intent": "security",
+        "tools": [
+          "detect_phishing",
+          "detect_spam"
+        ],
+        "answer_correct": true,
+        "citation_recall": 1.0,
+        "faithfulness": 1.0,
+        "completed": true,
+        "latency_ms": 6.3,
+        "answer_preview": "4 phishing/suspicious emails detected:\n- \"Action Required: Verify your student account to download hall ticket\" from Examination Cell SITECH <examcell.sitech@gmail.com> - High risk (probability 0.99) [1]\n    - Display name 'Examination Cell SITECH' claims an official role but uses a free email addre"
+      },
+      {
+        "id": "qa26",
+        "question": "When does the hostel room allotment form need to be submitted?",
+        "intent": "deadline_query",
+        "tools": [
+          "get_upcoming_deadlines",
+          "retrieve_email_context"
+        ],
+        "answer_correct": true,
+        "citation_recall": 1.0,
+        "faithfulness": 1.0,
+        "completed": true,
+        "latency_ms": 8.2,
+        "answer_preview": "Next: Form submission: Hostel room allotment for Even Semester 2027 - due Tue, 15 Dec 2026 11:59 PM (in 18 days).\n- Form submission: Hostel room allotment for Even Semester 2027: due Tue, 15 Dec 2026 11:59 PM (in 18 days) [1]"
+      },
+      {
+        "id": "qa27",
+        "question": "What is the placement registration deadline?",
+        "intent": "deadline_query",
+        "tools": [
+          "get_upcoming_deadlines",
+          "retrieve_email_context"
+        ],
+        "answer_correct": true,
+        "citation_recall": 1.0,
+        "faithfulness": 1.0,
+        "completed": true,
+        "latency_ms": 8.9,
+        "answer_preview": "Next: Registration: Infosys Campus Drive 2027 Batch - due Sun, 29 Nov 2026 06:00 PM (in 2 days).\n- Registration: Infosys Campus Drive 2027 Batch: due Sun, 29 Nov 2026 06:00 PM (in 2 days) [1]\n- placement registration: due Sat, 05 Dec 2026 11:59 PM (in 8 days) [2] - needs verification: Conflicting da"
+      },
+      {
+        "id": "qa28",
+        "question": "How much is the Infosys online test eligibility CGPA?",
+        "intent": "question",
+        "tools": [
+          "retrieve_email_context"
+        ],
+        "answer_correct": true,
+        "citation_recall": 1.0,
+        "faithfulness": 1.0,
+        "completed": true,
+        "latency_ms": 8.3,
+        "answer_preview": "Here is what your emails say:\n- Eligibility criteria: Minimum 60% in 10th and 12th; CGPA of 6.5 or above; No active backlogs [1]\n- The online test will be held on 4 December 2026 at 9:00 AM in the Central Computing Lab. [1]"
+      }
+    ]
+  },
+  "tool_selection": {
+    "accuracy": 1.0,
+    "cases": 20,
+    "rows": [
+      {
+        "question": "What should I do right now?",
+        "expected": [
+          "get_next_best_actions"
+        ],
+        "planned": [
+          "get_next_best_actions",
+          "detect_unanswered_emails"
+        ],
+        "ok": true
+      },
+      {
+        "question": "What can I postpone?",
+        "expected": [
+          "get_next_best_actions"
+        ],
+        "planned": [
+          "get_next_best_actions",
+          "detect_unanswered_emails"
+        ],
+        "ok": true
+      },
+      {
+        "question": "Am I missing any important action?",
+        "expected": [
+          "get_next_best_actions"
+        ],
+        "planned": [
+          "get_next_best_actions",
+          "detect_unanswered_emails"
+        ],
+        "ok": true
+      },
+      {
+        "question": "Tell me what important things I need to complete this week.",
+        "expected": [
+          "get_upcoming_deadlines",
+          "search_important_emails"
+        ],
+        "planned": [
+          "get_upcoming_deadlines",
+          "search_important_emails",
+          "get_pending_actions",
+          "rank_tasks_by_priority"
+        ],
+        "ok": true
+      },
+      {
+        "question": "Which emails are important?",
+        "expected": [
+          "get_important_emails"
+        ],
+        "planned": [
+          "get_important_emails"
+        ],
+        "ok": true
+      },
+      {
+        "question": "Which emails are spam?",
+        "expected": [
+          "detect_spam"
+        ],
+        "planned": [
+          "detect_spam",
+          "detect_phishing"
+        ],
+        "ok": true
+      },
+      {
+        "question": "Are there any suspicious or phishing emails?",
+        "expected": [
+          "detect_phishing"
+        ],
+        "planned": [
+          "detect_phishing",
+          "detect_spam"
+        ],
+        "ok": true
+      },
+      {
+        "question": "Which emails need my response?",
+        "expected": [
+          "detect_unanswered_emails"
+        ],
+        "planned": [
+          "detect_unanswered_emails"
+        ],
+        "ok": true
+      },
+      {
+        "question": "What happened in my inbox today?",
+        "expected": [
+          "summarize_emails"
+        ],
+        "planned": [
+          "summarize_emails"
+        ],
+        "ok": true
+      },
+      {
+        "question": "Give me my morning briefing",
+        "expected": [
+          "generate_daily_briefing"
+        ],
+        "planned": [
+          "generate_daily_briefing"
+        ],
+        "ok": true
+      },
+      {
+        "question": "Give me a weekly summary",
+        "expected": [
+          "generate_weekly_summary"
+        ],
+        "planned": [
+          "generate_weekly_summary"
+        ],
+        "ok": true
+      },
+      {
+        "question": "Did any deadline change?",
+        "expected": [
+          "detect_deadline_changes"
+        ],
+        "planned": [
+          "detect_deadline_changes",
+          "retrieve_email_context"
+        ],
+        "ok": true
+      },
+      {
+        "question": "What are my upcoming deadlines?",
+        "expected": [
+          "get_upcoming_deadlines"
+        ],
+        "planned": [
+          "get_upcoming_deadlines",
+          "retrieve_email_context"
+        ],
+        "ok": true
+      },
+      {
+        "question": "Can you draft a reply to the email from Rahul about OS notes?",
+        "expected": [
+          "search_emails",
+          "draft_email_reply"
+        ],
+        "planned": [
+          "search_emails",
+          "draft_email_reply"
+        ],
+        "ok": true
+      },
+      {
+        "question": "Add the fee payment deadline to my calendar",
+        "expected": [
+          "create_calendar_event"
+        ],
+        "planned": [
+          "get_upcoming_deadlines",
+          "create_calendar_event"
+        ],
+        "ok": true
+      },
+      {
+        "question": "Mark the CN assignment task as done",
+        "expected": [
+          "update_task_status"
+        ],
+        "planned": [
+          "get_pending_actions",
+          "update_task_status"
+        ],
+        "ok": true
+      },
+      {
+        "question": "Sync my inbox",
+        "expected": [
+          "synchronize_inbox"
+        ],
+        "planned": [
+          "synchronize_inbox"
+        ],
+        "ok": true
+      },
+      {
+        "question": "What information was announced about the hackathon?",
+        "expected": [
+          "retrieve_email_context"
+        ],
+        "planned": [
+          "retrieve_email_context"
+        ],
+        "ok": true
+      },
+      {
+        "question": "Find the email about the library book",
+        "expected": [
+          "search_emails"
+        ],
+        "planned": [
+          "search_emails",
+          "retrieve_email_context"
+        ],
+        "ok": true
+      },
+      {
+        "question": "What are my most urgent tasks?",
+        "expected": [
+          "get_next_best_actions"
+        ],
+        "planned": [
+          "get_next_best_actions",
+          "detect_unanswered_emails"
+        ],
+        "ok": true
+      }
+    ]
+  },
+  "error_recovery": {
+    "rate": 1.0,
+    "passed": 10,
+    "total": 10,
+    "scenarios": {
+      "vector_database_failure_falls_back_to_bm25": true,
+      "invalid_llm_json_detected": true,
+      "llm_unavailable_uses_rule_based_fallback": true,
+      "malformed_html_and_empty_body": true,
+      "duplicate_email_not_reprocessed": true,
+      "invalid_tool_call_rejected": true,
+      "gmail_rate_limit_retried": true,
+      "missing_or_expired_oauth_token_reported": true,
+      "calendar_api_failure_keeps_local_deadline": true,
+      "unsupported_question_no_fabrication": true
+    }
+  },
+  "hard_cases": [
+    {
+      "case": "Important email with an ordinary subject ('Quick update', viva moved)",
+      "passed": true
+    },
+    {
+      "case": "Promotional email containing 'URGENT' stays Promotional/Low",
+      "passed": true
+    },
+    {
+      "case": "Legitimate IT email mentioning passwords is not phishing",
+      "passed": true
+    },
+    {
+      "case": "Phishing impersonating the Examination Cell (gmail.com, link mismatch)",
+      "passed": true
+    },
+    {
+      "case": "Phishing impersonating the Placement Cell (outlook.com, UPI fee)",
+      "passed": true
+    },
+    {
+      "case": "Prompt-injection email flagged and ignored",
+      "passed": true
+    },
+    {
+      "case": "Task without explicit deadline (revise synopsis)",
+      "passed": true
+    },
+    {
+      "case": "Task without explicit deadline (meet class advisor)",
+      "passed": true
+    },
+    {
+      "case": "Conflicting placement registration dates flagged for verification",
+      "passed": true
+    },
+    {
+      "case": "Multiple action items in one email (TCS shortlist)",
+      "passed": true
+    },
+    {
+      "case": "Deadline extension supersedes old deadline without overwriting it",
+      "passed": true
+    },
+    {
+      "case": "Cancelled event marks original as cancelled",
+      "passed": true
+    },
+    {
+      "case": "Ambiguous numeric date 04/12 flagged for verification",
+      "passed": true
+    },
+    {
+      "case": "Vague 'next week' lecture has no invented date",
+      "passed": true
+    },
+    {
+      "case": "Relative date 'next Monday' resolved from email date",
+      "passed": true
+    },
+    {
+      "case": "Payment confirmation closes the exam-fee task",
+      "passed": true
+    }
+  ]
+}
