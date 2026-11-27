@@ -90,6 +90,25 @@ class HybridRetriever:
         self.user_id = repo.user_id
         self.embedder = get_embedder()
         self.store = get_vector_store(self.user_id)
+        self._rehydrate_if_empty()
+
+    def _rehydrate_if_empty(self) -> None:
+        """A non-persistent store (in-memory fallback) starts empty after a restart: re-embed stored emails."""
+        try:
+            if self.store.count() > 0:
+                return
+            ids = sorted({c.email_id for c in self.repo.list_chunks()})
+            for eid in ids:
+                email = self.repo.get_email(eid)
+                if email is None:
+                    continue
+                chunks = chunk_document(to_document(email))
+                self.store.upsert(ids=[c.chunk_id for c in chunks], embeddings=self.embedder.embed([c.text for c in chunks]),
+                                  documents=[c.body for c in chunks], metadatas=[c.metadata for c in chunks])
+            if ids:
+                log.info("Rebuilt vector index for %d emails", len(ids))
+        except Exception as exc:
+            log.error("Could not rebuild vector index: %s (keyword search still works)", exc)
 
     # ------------------------------------------------------------- indexing
     def index_email(self, email: Email) -> list[Chunk]:

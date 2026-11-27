@@ -13,12 +13,18 @@ from typing import Literal, Optional
 from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+import os
+
+# BASE_DIR holds the read-only program files (code, demo dataset). DATA_DIR holds everything
+# MailMind writes (database, vectors, logs, keys, .env). They are the same folder when running
+# from source; the packaged Windows app sets MAILMIND_HOME to a per-user folder.
 BASE_DIR = Path(__file__).resolve().parent
+DATA_DIR = Path(os.environ.get("MAILMIND_HOME") or BASE_DIR).resolve()
 
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
-        env_file=BASE_DIR / ".env", env_prefix="MAILMIND_", extra="ignore", case_sensitive=False
+        env_file=DATA_DIR / ".env", env_prefix="MAILMIND_", extra="ignore", case_sensitive=False
     )
 
     # General
@@ -26,10 +32,10 @@ class Settings(BaseSettings):
     mode: Literal["demo", "live"] = "demo"
     timezone: str = "Asia/Kolkata"
     log_level: str = "INFO"
-    log_dir: Path = BASE_DIR / "logs"
+    log_dir: Path = DATA_DIR / "logs"
 
     # Database (SQLite locally; any SQLAlchemy URL such as PostgreSQL/Supabase works)
-    database_url: str = f"sqlite:///{(BASE_DIR / 'data' / 'mailmind.db').as_posix()}"
+    database_url: str = f"sqlite:///{(DATA_DIR / 'data' / 'mailmind.db').as_posix()}"
 
     # Demo mode
     demo_dataset: Path = BASE_DIR / "data" / "demo_emails" / "demo_emails.json"
@@ -47,7 +53,7 @@ class Settings(BaseSettings):
     llm_temperature: float = 0.1
 
     # RAG
-    chroma_dir: Path = BASE_DIR / "data" / "chroma"
+    chroma_dir: Path = DATA_DIR / "data" / "chroma"
     embedding_backend: Literal["auto", "sentence-transformers", "hashing"] = "auto"
     embedding_model: str = "sentence-transformers/all-MiniLM-L6-v2"
     reranker_model: Optional[str] = None  # e.g. cross-encoder/ms-marco-MiniLM-L-6-v2
@@ -57,7 +63,7 @@ class Settings(BaseSettings):
     min_relevance: float = 0.12
 
     # Google OAuth (Gmail read-only by default)
-    google_client_secrets_file: Path = BASE_DIR / "data" / "secrets" / "client_secret.json"
+    google_client_secrets_file: Path = DATA_DIR / "data" / "secrets" / "client_secret.json"
     google_redirect_uri: str = "http://localhost:8000/api/auth/google/callback"
     enable_calendar_write: bool = False
     enable_gmail_send: bool = False  # MailMind never sends unless this is on AND the user confirms

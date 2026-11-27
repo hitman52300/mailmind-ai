@@ -12,9 +12,9 @@ from pathlib import Path
 
 from cryptography.fernet import Fernet, InvalidToken
 
-from config import BASE_DIR, get_settings
+from config import DATA_DIR, get_settings
 
-_KEY_FILE = BASE_DIR / "data" / "secrets" / "token.key"
+_KEY_FILE = DATA_DIR / "data" / "secrets" / "token.key"
 
 
 @lru_cache

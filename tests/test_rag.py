@@ -61,3 +61,14 @@ def test_user_isolation_in_retrieval(repo):
         other = get_or_create_user(s, "other@example.com", "Other")
         res = HybridRetriever(Repository(s, other.id)).retrieve("DBMS assignment deadline")
         assert res == []
+
+
+def test_in_memory_store_rebuilt_after_restart(repo, monkeypatch):
+    """The packaged app may run without ChromaDB; its in-memory index must be rebuilt from the database."""
+    from backend.rag import hybrid_retriever, vector_store
+    mem = vector_store.InMemoryVectorStore()
+    monkeypatch.setattr(hybrid_retriever, "get_vector_store", lambda uid: mem)
+    r = HybridRetriever(repo)
+    assert mem.count() > 0
+    hits = r.retrieve("documents required for placement registration", k=3)
+    assert any("vector" in h.sources for h in hits)

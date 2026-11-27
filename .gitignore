@@ -12,3 +12,6 @@ credentials.json
 client_secret*.json
 token*.json
 .pytest_cache/
+build/
+dist/
+.buildvenv/

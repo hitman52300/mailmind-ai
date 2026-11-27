@@ -1,0 +1,21 @@
+# Dependencies bundled into MailMindAI.exe (no ChromaDB / torch; see mailmind.spec)
+fastapi>=0.110
+pydantic>=2.6
+pydantic-settings>=2.2
+SQLAlchemy>=2.0
+python-dotenv>=1.0
+APScheduler>=3.10
+httpx>=0.27
+python-dateutil>=2.9
+tzdata>=2024.1
+beautifulsoup4>=4.12
+cryptography>=42.0
+rank-bm25>=0.2.2
+numpy
+google-api-python-client>=2.120
+google-auth>=2.28
+google-auth-oauthlib>=1.2
+streamlit>=1.33
+plotly>=5.20
+pandas>=2.2
+pyinstaller>=6.6
