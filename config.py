@@ -98,7 +98,10 @@ class Settings(BaseSettings):
     cors_origins: str = "http://localhost:8501,http://localhost:5173,http://127.0.0.1:5173"
     rate_limit_per_minute: int = 120  # per client IP for the API; 0 disables
     expose_docs: Optional[bool] = None  # /docs and /openapi.json; default: on except in production
-    enable_demo: bool = True  # set false on a public deployment if you do not want the shared demo inbox
+    enable_demo: bool = True
+    # Each demo login builds a private account (CPU heavy), so it has its own tighter limits.
+    demo_logins_per_ip_per_minute: int = 5
+    demo_logins_per_minute: int = 30  # whole server  # set false on a public deployment if you do not want the shared demo inbox
 
     # Agent
     agent_max_steps: int = 6

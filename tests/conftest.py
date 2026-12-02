@@ -15,6 +15,9 @@ os.environ.update({
     "MAILMIND_LOG_DIR": str(_TMP / "logs"),
     "MAILMIND_TOKEN_ENCRYPTION_KEY": "Wj_4wfv8PjrRaJ5NruaXQw9KJ3c5FTtBpqLfDr7mprs=",
     "MAILMIND_SECRET_KEY": "test-secret",
+    # tests create many demo accounts quickly; the demo limits have their own test
+    "MAILMIND_DEMO_LOGINS_PER_IP_PER_MINUTE": "100000",
+    "MAILMIND_DEMO_LOGINS_PER_MINUTE": "100000",
 })
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 

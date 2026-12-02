@@ -193,6 +193,7 @@ def test_spa_is_served_with_fallback(tmp_path, monkeypatch):
     app = main.create_app()
     with TestClient(app) as c:
         assert c.get("/").text == "<html>spa</html>"
+        assert "script-src 'self'" in c.get("/").headers["Content-Security-Policy"]
         assert c.get("/dashboard/deep/link").text == "<html>spa</html>"
         asset = c.get("/assets/app.js")
         assert asset.text == "console.log(1)" and "immutable" in asset.headers["Cache-Control"]
@@ -336,3 +337,33 @@ def test_correct_returns_full_email_detail(client):
     body = client.post(f"/api/emails/{eid}/correct", json={"category": "Academic"}, headers=h).json()
     assert body["category"] == "Academic" or body["user_category_override"] == "Academic"
     assert {"deadlines", "tasks", "changes", "body"} <= set(body)
+
+
+def test_demo_logins_are_rate_limited_per_ip_and_globally(client, monkeypatch):
+    from backend.api import auth
+    from backend.utils.rate_limit import RateLimiter
+    monkeypatch.setattr(auth, "_demo_limits", {"ip": RateLimiter(2), "all": RateLimiter(100)})
+    codes = [client.post("/api/auth/demo").status_code for _ in range(3)]
+    assert codes == [200, 200, 429]
+    monkeypatch.setattr(auth, "_demo_limits", {"ip": RateLimiter(100), "all": RateLimiter(0 + 1)})
+    assert [client.post("/api/auth/demo").status_code for _ in range(2)] == [200, 429]
+
+
+def test_spoofed_forwarded_for_is_not_trusted_by_default():
+    text = open("docker/entrypoint.sh").read()
+    assert 'FORWARDED_ALLOW_IPS:-127.0.0.1' in text
+
+
+def test_web_ui_gets_csp_but_api_does_not(client):
+    from backend.main import CSP
+    assert "script-src 'self'" in CSP and "frame-ancestors 'none'" in CSP
+    assert "Content-Security-Policy" not in client.get("/api/health").headers
+
+
+def test_personal_request_gets_personal_next_step(client):
+    h = {"X-Session-Token": client.post("/api/auth/demo").json()["session_token"]}
+    items = client.get("/api/tasks/ranked", headers=h).json()["items"]
+    notes = [i for i in items if "notes" in i["title"].lower() and "Rahul" in (i["source_sender"] or "")]
+    assert notes, [i["title"] for i in items]
+    assert all("portal" not in i["suggested_next_step"].lower() for i in notes)
+    assert all("Rahul" in i["suggested_next_step"] for i in notes)

@@ -31,7 +31,8 @@ def _make_engine(url: str) -> Engine:
     if url.startswith("postgresql"):
         kwargs.update(pool_size=5, max_overflow=10, pool_recycle=1800)
     if url.startswith("sqlite"):
-        kwargs["connect_args"] = {"check_same_thread": False}
+        # wait up to 30 s for a write lock instead of failing with "database is locked" under concurrency
+        kwargs["connect_args"] = {"check_same_thread": False, "timeout": 30}
         path = url.replace("sqlite:///", "")
         if path and path != ":memory:":
             Path(path).parent.mkdir(parents=True, exist_ok=True)

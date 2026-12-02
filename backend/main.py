@@ -21,6 +21,12 @@ from backend.utils.rate_limit import RateLimiter
 log = get_logger("api")
 VERSION = "1.1.0"
 _PROBES = ("/api/health", "/api/ready")
+# Content-Security-Policy for the web UI: only same-origin scripts, no inline script, no framing, and forms/links
+# can only navigate to us or Google sign-in. Inline styles are allowed (React style props). Remote images are
+# blocked, so an email can never load a tracking pixel in the UI.
+CSP = ("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; "
+       "font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; "
+       "form-action 'self' https://accounts.google.com")
 
 
 @asynccontextmanager
@@ -78,6 +84,8 @@ def create_app() -> FastAPI:
                 response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
             else:
                 response.headers.setdefault("Cache-Control", "no-store")  # may contain email content/tokens
+            if not path.startswith(("/api/", "/docs", "/redoc", "/openapi.json")):
+                response.headers.setdefault("Content-Security-Policy", CSP)
             if settings.is_production:
                 response.headers.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
             return response

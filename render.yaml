@@ -22,6 +22,8 @@ services:
     envVars:
       - key: MAILMIND_ENVIRONMENT
         value: production
+      - key: FORWARDED_ALLOW_IPS          # Render's proxy is the only way in, so its X-Forwarded-For is trusted
+        value: "*"
       - key: MAILMIND_DATABASE_URL
         fromDatabase:
           name: mailmind-db

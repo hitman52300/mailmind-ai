@@ -36,6 +36,8 @@ docker compose up --build   # PostgreSQL + MailMind on http://localhost:8000
 - `docker compose --profile streamlit up` adds the original Streamlit UI on :8501.
 - `docker compose --profile ollama up` adds a local LLM. Then run `docker compose exec ollama ollama pull qwen2.5:7b-instruct`
   and set `MAILMIND_LLM_PROVIDER=ollama`.
+- `X-Forwarded-For` is trusted only from `FORWARDED_ALLOW_IPS` (default `127.0.0.1`). Behind your own reverse proxy,
+  set it to the proxy's IP. Never set `*` while port 8000 is reachable directly, or clients can fake their IP.
 - Compose defaults to `MAILMIND_ENVIRONMENT=development` because it runs on plain http://localhost. On a real server,
   put it behind HTTPS (Caddy, nginx, Traefik), set `MAILMIND_ENVIRONMENT=production`, and use https URLs.
 
@@ -56,8 +58,9 @@ Backups: `docker compose exec db pg_dump -U mailmind mailmind > backup.sql`.
 4. Deploy. Check `https://<service>.onrender.com/api/health`.
 
 Notes:
-- The image runs one uvicorn worker per instance with `--proxy-headers`, so the rate limiter sees real client IPs.
-  Signed-in users are rate-limited per account. To scale, add instances rather than workers.
+- The image runs one uvicorn worker per instance. `render.yaml` sets `FORWARDED_ALLOW_IPS=*` because on Render only
+  Render's proxy can reach the container, so the rate limiter sees real client IPs. Signed-in users are rate-limited
+  per account. To scale, add instances rather than workers.
 - If you skip the disk, the vector index is rebuilt from the database on first use after each deploy.
 - Render's free web services sleep when idle. The first request after a sleep takes about 30 seconds.
 
@@ -93,7 +96,8 @@ same machine, so it cannot be used on a server.
 | Secrets rotation | `MAILMIND_SECRET_KEY` can be rotated any time (users sign in again). Do not rotate `MAILMIND_TOKEN_ENCRYPTION_KEY` without re-encrypting stored tokens |
 | User data | Users can disconnect Gmail (revokes the Google token) and delete all their data from Settings or with `DELETE /api/auth/account?confirm=true` |
 | Demo visitors | Each demo login gets a private throwaway account, deleted automatically after the session lifetime. Turn the demo off with `MAILMIND_ENABLE_DEMO=false` |
-| Abuse | Per-user and per-IP rate limit (`MAILMIND_RATE_LIMIT_PER_MINUTE`); optional `MAILMIND_ALLOWED_EMAILS` allow-list |
+| Abuse | Per-user and per-IP rate limit (`MAILMIND_RATE_LIMIT_PER_MINUTE`); demo logins limited to 5/min per IP and 30/min per server (`MAILMIND_DEMO_LOGINS_*`); at most 200 live demo accounts; optional `MAILMIND_ALLOWED_EMAILS` allow-list |
+| Browser security | The web UI is served with a strict Content-Security-Policy (same-origin scripts only, no remote images, no framing), plus HSTS in production |
 
 ## 5. Pre-launch checklist
 

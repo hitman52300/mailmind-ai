@@ -13,6 +13,7 @@ from config import get_settings
 from backend.api.deps import current_service, issue_token
 from backend.services import gmail_service
 from backend.services.app_service import MailMindService
+from backend.utils.rate_limit import RateLimiter
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 
@@ -37,10 +38,24 @@ def public_config() -> dict:
             "google_login_url": "/api/auth/google/start", "calendar_write_enabled": s.enable_calendar_write}
 
 
+_demo_limits: dict[str, RateLimiter] = {}
+
+
+def _demo_allowed(client_ip: str) -> bool:
+    s = get_settings()
+    if "ip" not in _demo_limits:
+        _demo_limits["ip"] = RateLimiter(s.demo_logins_per_ip_per_minute)
+        _demo_limits["all"] = RateLimiter(s.demo_logins_per_minute)
+    return _demo_limits["ip"].allow(client_ip) and _demo_limits["all"].allow("all")
+
+
 @router.post("/demo")
-def demo_login() -> dict:
+def demo_login(request: Request) -> dict:
     if not get_settings().enable_demo:
         raise HTTPException(status_code=403, detail="Demo Mode is disabled on this deployment")
+    if not _demo_allowed(request.client.host if request.client else "unknown"):
+        raise HTTPException(status_code=429, detail="Too many demo sessions started. Try again in a minute.",
+                            headers={"Retry-After": "60"})
     uid = MailMindService.demo_login(load=True)
     return {"session_token": issue_token(uid), "user_id": uid, "mode": "demo"}
 

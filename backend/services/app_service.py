@@ -227,10 +227,18 @@ class MailMindService:
 
         from backend.database.models import SyncState, utcnow
 
+        from sqlalchemy.exc import IntegrityError, OperationalError
+
         now = utcnow()
+        try:
+            with session_scope() as s:
+                Repository(s, self.user_id).sync_state()  # make sure the row exists
+        except IntegrityError:
+            pass  # another request created the row at the same moment; fine
+        except OperationalError as exc:  # database busy: treat as "someone else is syncing"
+            log.warning("Sync lock check failed: %s", type(exc).__name__)
+            return False
         with session_scope() as s:
-            Repository(s, self.user_id).sync_state()  # make sure the row exists
-            s.flush()
             res = s.execute(
                 update(SyncState)
                 .where(SyncState.user_id == self.user_id,

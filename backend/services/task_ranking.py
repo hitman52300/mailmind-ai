@@ -9,6 +9,7 @@ to "Needs clarification".
 """
 from __future__ import annotations
 
+import re
 from dataclasses import asdict, dataclass, field
 from datetime import datetime
 from typing import Optional
@@ -16,6 +17,7 @@ from typing import Optional
 from backend.database.models import Email, Task
 from backend.database.repository import Repository
 from backend.utils import clock
+from backend.utils.text import parse_sender
 
 WEIGHTS = {"urgency": 0.30, "importance": 0.25, "deadline_proximity": 0.20, "consequence": 0.15, "action_requirement": 0.10}
 BUCKETS = ["Do now", "Complete today", "Complete this week", "Can wait", "Needs clarification"]
@@ -136,9 +138,23 @@ def _rank_task(t: Task, email: Email, repo: Repository, now: datetime) -> Ranked
         deadline=clock.to_local(t.deadline).isoformat() if t.deadline else None,
         deadline_human=f"{clock.fmt(t.deadline)} ({clock.humanize_delta(t.deadline, now)})" if t.deadline else "No deadline given",
         bucket=bucket, score=score, urgency_label=urgency_label, factors=factors, source_subject=email.subject,
-        source_sender=email.sender, suggested_next_step=NEXT_STEP.get(t.action_type, NEXT_STEP["Other"]),
+        source_sender=email.sender, suggested_next_step=suggest_next_step(t, email),
         action_type=t.action_type, mandatory=t.mandatory, needs_clarification_reason=clarification,
         source_email_ids=list(t.source_email_ids or [email.id]))
+
+
+_PORTAL_WORDS = re.compile(r"\b(portal|lms|moodle|classroom|website|online|form|upload|erp|link|google form|drive)\b", re.I)
+
+
+def suggest_next_step(t: Task, email: Email) -> str:
+    """Pick a next step that fits the email. A friend asking for notes should not be told to use the LMS."""
+    if t.action_type in ("Submission", "Document"):
+        text = f"{t.title} {t.description or ''} {email.subject} {email.body or ''}"
+        personal = (email.effective_category or email.category) == "Personal"
+        if personal or not _PORTAL_WORDS.search(text):
+            name = parse_sender(email.sender)[0] or "the sender"
+            return f"Send it to {name} directly (reply or share the file), then mark this task done."
+    return NEXT_STEP.get(t.action_type, NEXT_STEP["Other"])
 
 
 def _rank_reply(e: Email, now: datetime) -> RankedItem:
