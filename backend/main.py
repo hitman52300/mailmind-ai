@@ -73,7 +73,11 @@ def create_app() -> FastAPI:
             response.headers.setdefault("X-Content-Type-Options", "nosniff")
             response.headers.setdefault("X-Frame-Options", "DENY")
             response.headers.setdefault("Referrer-Policy", "no-referrer")
-            response.headers.setdefault("Cache-Control", "no-store")  # responses can contain email content/tokens
+            if path.startswith("/assets/") and response.status_code == 200:
+                # Vite puts a content hash in every asset name, so they can be cached forever.
+                response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+            else:
+                response.headers.setdefault("Cache-Control", "no-store")  # may contain email content/tokens
             if settings.is_production:
                 response.headers.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
             return response

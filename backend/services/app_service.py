@@ -366,7 +366,7 @@ class MailMindService:
             if security:
                 e.user_security_override = security
             email_ingestion.process_email(repo, e, use_llm=False)
-            return email_dict(e, full=True)
+        return self.email_detail(email_id)  # full detail incl. deadlines, tasks and changes
 
     # ---------------------------------------------------- deadlines & tasks
     def deadlines(self, window: str = "upcoming", include_superseded: bool = False) -> list[dict]:

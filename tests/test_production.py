@@ -194,7 +194,8 @@ def test_spa_is_served_with_fallback(tmp_path, monkeypatch):
     with TestClient(app) as c:
         assert c.get("/").text == "<html>spa</html>"
         assert c.get("/dashboard/deep/link").text == "<html>spa</html>"
-        assert c.get("/assets/app.js").text == "console.log(1)"
+        asset = c.get("/assets/app.js")
+        assert asset.text == "console.log(1)" and "immutable" in asset.headers["Cache-Control"]
         assert c.get("/api/does-not-exist").status_code == 404
         assert "spa" in c.get("/../../etc/passwd").text  # traversal falls back to index, never leaks files
 
@@ -327,3 +328,11 @@ def test_secret_key_derivation_without_explicit_secret(monkeypatch):
     monkeypatch.setattr(get_settings(), "secret_key", None)
     k = crypto.secret_key()
     assert isinstance(k, bytes) and len(k) == 32 and k == crypto.secret_key()
+
+
+def test_correct_returns_full_email_detail(client):
+    h = {"X-Session-Token": client.post("/api/auth/demo").json()["session_token"]}
+    eid = client.get("/api/emails?limit=1", headers=h).json()[0]["id"]
+    body = client.post(f"/api/emails/{eid}/correct", json={"category": "Academic"}, headers=h).json()
+    assert body["category"] == "Academic" or body["user_category_override"] == "Academic"
+    assert {"deadlines", "tasks", "changes", "body"} <= set(body)
