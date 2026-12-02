@@ -70,6 +70,8 @@ class Settings(BaseSettings):
 
     # Google OAuth (Gmail read-only by default)
     google_client_secrets_file: Path = DATA_DIR / "data" / "secrets" / "client_secret.json"
+    # Alternative for containers/PaaS: paste the whole OAuth client JSON into this env var (takes precedence).
+    google_client_secrets_json: Optional[str] = Field(default=None, repr=False)
     google_redirect_uri: str = "http://localhost:8000/api/auth/google/callback"
     # Public URL of the Streamlit UI. Google redirects back here after sign-in in hosted mode.
     # It must also be listed as an authorised redirect URI on the OAuth client.

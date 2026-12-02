@@ -86,7 +86,7 @@ def _live_card() -> None:
     st.write("Sign in with Google OAuth. MailMind requests **read-only** Gmail access and never asks for your password.")
     if not gmail_service.oauth_configured():
         st.info(f"OAuth client not configured. Place your Google OAuth client JSON at "
-                f"`{get_settings().google_client_secrets_file}` (see README).")
+                f"`{get_settings().google_client_secrets_file}` or set MAILMIND_GOOGLE_CLIENT_SECRETS_JSON (see README).")
         return
     if gmail_service.uses_desktop_client():
         # Desktop OAuth client: the browser opens on this computer (local / packaged .exe use only).

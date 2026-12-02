@@ -55,22 +55,38 @@ def required_scopes() -> list[str]:
     return scopes
 
 
+def client_config() -> Optional[dict]:
+    """OAuth client JSON from MAILMIND_GOOGLE_CLIENT_SECRETS_JSON, else from the secrets file. None if absent/invalid."""
+    s = get_settings()
+    try:
+        if s.google_client_secrets_json:
+            data = json.loads(s.google_client_secrets_json)
+        elif s.google_client_secrets_file.exists():
+            data = json.loads(s.google_client_secrets_file.read_text())
+        else:
+            return None
+    except (ValueError, OSError):
+        log.error("Google OAuth client configuration is not valid JSON")
+        return None
+    return data if isinstance(data, dict) and ("web" in data or "installed" in data) else None
+
+
 def oauth_configured() -> bool:
-    return get_settings().google_client_secrets_file.exists()
+    return client_config() is not None
 
 
 def _client_type() -> str:
-    data = json.loads(get_settings().google_client_secrets_file.read_text())
-    return "installed" if "installed" in data else "web"
+    return "installed" if "installed" in (client_config() or {}) else "web"
 
 
 # ------------------------------------------------------------------ OAuth flows
 def _flow(redirect_uri: str, state: Optional[str] = None):
     from google_auth_oauthlib.flow import Flow
 
-    s = get_settings()
-    return Flow.from_client_secrets_file(str(s.google_client_secrets_file), scopes=required_scopes(),
-                                         redirect_uri=redirect_uri, state=state)
+    cfg = client_config()
+    if cfg is None:
+        raise GmailAuthError("Google OAuth client is not configured. See README > Gmail setup.")
+    return Flow.from_client_config(cfg, scopes=required_scopes(), redirect_uri=redirect_uri, state=state)
 
 
 def _purge_expired_states(session) -> None:  # noqa: ANN001
@@ -171,7 +187,7 @@ def run_local_flow() -> Any:
 
     if not oauth_configured():
         raise GmailAuthError("Google OAuth client file not found. See README > Gmail setup.")
-    flow = InstalledAppFlow.from_client_secrets_file(str(get_settings().google_client_secrets_file), required_scopes())
+    flow = InstalledAppFlow.from_client_config(client_config(), required_scopes())
     return flow.run_local_server(port=0, prompt="consent", authorization_prompt_message="")
 
 

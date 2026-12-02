@@ -1,0 +1,69 @@
+# Local production-like stack: PostgreSQL + MailMind API (serves the web UI) on http://localhost:8000
+#   cp .env.example .env    # then set MAILMIND_TOKEN_ENCRYPTION_KEY and MAILMIND_SECRET_KEY
+#   docker compose up --build
+# Optional extras:
+#   docker compose --profile streamlit up   # the original Streamlit UI on http://localhost:8501
+#   docker compose --profile ollama up      # local LLM (then: docker compose exec ollama ollama pull qwen2.5:7b-instruct)
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: mailmind
+      POSTGRES_USER: mailmind
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-mailmind-local-only}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U mailmind -d mailmind"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  api:
+    build: .
+    env_file: .env
+    environment:
+      MAILMIND_DATABASE_URL: postgresql://mailmind:${POSTGRES_PASSWORD:-mailmind-local-only}@db:5432/mailmind
+      # Compose runs on plain http://localhost, so relax the https-only production checks here.
+      MAILMIND_ENVIRONMENT: ${MAILMIND_ENVIRONMENT:-development}
+      MAILMIND_OLLAMA_BASE_URL: ${MAILMIND_OLLAMA_BASE_URL:-http://ollama:11434}
+    ports:
+      - "8000:8000"
+    volumes:
+      - mailmind-data:/data
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+  streamlit:
+    profiles: ["streamlit"]
+    build: .
+    command: ["streamlit"]
+    env_file: .env
+    environment:
+      MAILMIND_DATABASE_URL: postgresql://mailmind:${POSTGRES_PASSWORD:-mailmind-local-only}@db:5432/mailmind
+      MAILMIND_ENVIRONMENT: ${MAILMIND_ENVIRONMENT:-development}
+      PORT: "8501"
+    ports:
+      - "8501:8501"
+    volumes:
+      - streamlit-data:/data
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8501/_stcore/health', timeout=4)"]
+    depends_on:
+      db:
+        condition: service_healthy
+
+  ollama:
+    profiles: ["ollama"]
+    image: ollama/ollama:latest
+    volumes:
+      - ollama:/root/.ollama
+
+volumes:
+  pgdata:
+  mailmind-data:
+  streamlit-data:
+  ollama:
