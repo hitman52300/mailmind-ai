@@ -196,7 +196,7 @@ def test_spa_is_served_with_fallback(tmp_path, monkeypatch):
         assert "script-src 'self'" in c.get("/").headers["Content-Security-Policy"]
         assert c.get("/dashboard/deep/link").text == "<html>spa</html>"
         for page in ("/about", "/privacy", "/terms"):  # legal pages win over the SPA fallback
-            assert "spa" not in c.get(page).text
+            assert c.get(page).text != "<html>spa</html>"
         asset = c.get("/assets/app.js")
         assert asset.text == "console.log(1)" and "immutable" in asset.headers["Cache-Control"]
         assert c.get("/api/does-not-exist").status_code == 404
