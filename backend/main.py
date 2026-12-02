@@ -13,6 +13,7 @@ from sqlalchemy import text
 from config import get_settings
 from backend.api.deps import unverified_rate_key
 from backend.api import assistant, auth, calendar, deadlines, emails, settings as settings_api
+from backend import legal
 from backend.database.connection import get_engine, init_db
 from backend.services.notification_service import start_scheduler, stop_scheduler
 from backend.utils.logging_config import get_logger, request_id_var
@@ -94,6 +95,7 @@ def create_app() -> FastAPI:
 
     for r in (auth.router, emails.router, deadlines.router, assistant.router, calendar.router, settings_api.router):
         app.include_router(r)
+    app.include_router(legal.router)  # public /about, /privacy, /terms (before the SPA catch-all)
 
     @app.exception_handler(Exception)
     async def unhandled(request: Request, exc: Exception):  # never leak internals or secrets

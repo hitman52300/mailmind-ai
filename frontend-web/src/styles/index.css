@@ -1949,3 +1949,10 @@ code {
     gap: 8px;
   }
 }
+
+.signin-legal {
+  margin-top: -4px;
+}
+.signin-legal a {
+  color: inherit;
+}

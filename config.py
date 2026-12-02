@@ -85,6 +85,11 @@ class Settings(BaseSettings):
     # Optional allow-list of Google accounts that may sign in (comma separated). Empty = anyone your
     # OAuth consent screen allows (test users while the app is unverified).
     allowed_emails: str = ""
+    # Shown on the public /about, /privacy and /terms pages that Google's OAuth verification checks.
+    support_email: Optional[str] = None      # must match the support email on the OAuth consent screen
+    legal_operator_name: str = ""            # person or company that runs this server; blank = "the <app> team"
+    legal_effective_date: str = "2 December 2026"
+    legal_jurisdiction: str = "India"
     enable_calendar_write: bool = False
     enable_gmail_send: bool = False  # MailMind never sends unless this is on AND the user confirms
     gmail_max_results: int = 200

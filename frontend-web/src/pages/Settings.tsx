@@ -108,6 +108,10 @@ export function Settings() {
       <section className="settings-block danger-zone">
         <SectionHead title="Your data" />
         <p>Deleting removes every stored email, deadline, task and conversation from MailMind. Your Gmail is not touched.</p>
+        <p className="fine">
+          How your Google data is used: <a href={apiUrl('/privacy')}>Privacy policy</a> · <a href={apiUrl('/terms')}>Terms of service</a>. You can also
+          remove MailMind's access from your <a href="https://myaccount.google.com/connections" target="_blank" rel="noreferrer">Google Account</a>.
+        </p>
         <div className="button-row">
           <button type="button" className="btn btn-danger-quiet" onClick={() => setConfirm('data')}>
             Delete my MailMind data

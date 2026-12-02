@@ -46,6 +46,10 @@ services:
         sync: false
       - key: MAILMIND_CORS_ORIGINS         # https://<your-service>.onrender.com
         sync: false
+      - key: MAILMIND_SUPPORT_EMAIL         # shown on /privacy and /terms; same as the OAuth consent screen
+        sync: false
+      - key: MAILMIND_LEGAL_OPERATOR_NAME   # your name or company, shown on /privacy and /terms
+        sync: false
       - key: MAILMIND_ALLOWED_EMAILS       # optional: comma-separated Google accounts allowed to sign in
         sync: false
       - key: MAILMIND_OPENAI_API_KEY

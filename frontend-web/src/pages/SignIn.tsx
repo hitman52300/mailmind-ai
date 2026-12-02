@@ -67,9 +67,13 @@ export function SignIn({ onToken, reason }: { onToken: (t: string) => void; reas
           <li>Read-only access. MailMind never sends, deletes or archives mail.</li>
           <li>Links inside emails are never opened for you.</li>
           <li>Calendar events are only created after you confirm each one.</li>
+          <li>Your email is never sold, used for ads, or used to train AI models.</li>
         </ul>
       </div>
       <p className="signin-foot">The demo uses sample emails from a fictional college term. No account needed.</p>
+      <p className="signin-foot signin-legal">
+        <a href={apiUrl('/about')}>About</a> · <a href={apiUrl('/privacy')}>Privacy policy</a> · <a href={apiUrl('/terms')}>Terms of service</a>
+      </p>
     </div>
   )
 }
