@@ -27,9 +27,10 @@ def sync(svc: MailMindService = Depends(current_service)) -> dict:
 def list_emails(search: Optional[str] = Query(None, max_length=200), category: Optional[list[str]] = Query(None),
                 priority: Optional[list[str]] = Query(None), sender: Optional[str] = Query(None, max_length=200),
                 date_from: Optional[datetime] = None, date_to: Optional[datetime] = None,
-                limit: int = Query(200, ge=1, le=1000), svc: MailMindService = Depends(current_service)) -> list[dict]:
+                limit: int = Query(200, ge=1, le=1000), offset: int = Query(0, ge=0),
+                svc: MailMindService = Depends(current_service)) -> list[dict]:
     return svc.emails(categories=category, priorities=priority, sender=sender, search=search, date_from=date_from,
-                      date_to=date_to, limit=limit)
+                      date_to=date_to, limit=limit, offset=offset)
 
 
 @router.get("/important")
@@ -63,12 +64,29 @@ def unanswered(svc: MailMindService = Depends(current_service)) -> list[dict]:
     return svc.unanswered()
 
 
+@router.get("/senders")
+def senders(svc: MailMindService = Depends(current_service)) -> list[str]:
+    return svc.senders()
+
+
 @router.get("/{email_id}")
 def email_detail(email_id: int, svc: MailMindService = Depends(current_service)) -> dict:
     d = svc.email_detail(email_id)
     if d is None:
         raise HTTPException(status_code=404, detail="Email not found")
     return d
+
+
+class EmailPatch(BaseModel):
+    is_read: bool
+
+
+@router.patch("/{email_id}")
+def patch_email(email_id: int, body: EmailPatch, svc: MailMindService = Depends(current_service)) -> dict:
+    try:
+        return svc.set_read(email_id, body.is_read)
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
 
 
 @router.post("/{email_id}/correct")

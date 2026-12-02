@@ -109,6 +109,7 @@ class Repository:
         only_processed: bool = False,
         include_duplicates: bool = False,
         limit: int = 500,
+        offset: int = 0,
     ) -> list[Email]:
         q = self._emails()
         if not include_duplicates:
@@ -132,7 +133,7 @@ class Repository:
             q = q.where(Email.received_at >= date_from)
         if date_to:
             q = q.where(Email.received_at <= date_to)
-        q = q.order_by(Email.received_at.desc()).limit(max(1, min(limit, 5000)))
+        q = q.order_by(Email.received_at.desc(), Email.id.desc()).limit(max(1, min(limit, 5000))).offset(max(0, offset))
         return list(self.s.scalars(q))
 
     def count_emails(self) -> int:

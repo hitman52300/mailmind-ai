@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import base64
 import json
+import random
 import secrets
 import time
 from datetime import datetime, timezone
@@ -64,40 +65,104 @@ def _client_type() -> str:
 
 
 # ------------------------------------------------------------------ OAuth flows
-_pending_states: dict[str, dict[str, Any]] = {}
-
-
-def start_web_flow(user_id: Optional[int]) -> str:
-    """Returns the Google consent URL (web-type OAuth client, redirect to FastAPI callback)."""
+def _flow(redirect_uri: str, state: Optional[str] = None):
     from google_auth_oauthlib.flow import Flow
+
+    s = get_settings()
+    return Flow.from_client_secrets_file(str(s.google_client_secrets_file), scopes=required_scopes(),
+                                         redirect_uri=redirect_uri, state=state)
+
+
+def _purge_expired_states(session) -> None:  # noqa: ANN001
+    from sqlalchemy import delete
+
+    from backend.database.models import OAuthState
+
+    cutoff = datetime.now(timezone.utc).timestamp() - get_settings().oauth_state_ttl_seconds
+    session.execute(delete(OAuthState).where(OAuthState.created_at < datetime.fromtimestamp(cutoff, timezone.utc)))
+
+
+def start_web_flow(user_id: Optional[int], redirect_uri: Optional[str] = None) -> str:
+    """Return the Google consent URL for a web-type OAuth client.
+
+    ``redirect_uri`` defaults to the FastAPI callback; the Streamlit UI passes its own public URL.
+    The state and PKCE verifier are stored in the database so any worker can finish the flow.
+    """
+    from backend.database.connection import session_scope
+    from backend.database.models import OAuthState
 
     if not oauth_configured():
         raise GmailAuthError("Google OAuth client file not found. See README > Gmail setup.")
-    s = get_settings()
-    flow = Flow.from_client_secrets_file(str(s.google_client_secrets_file), scopes=required_scopes(),
-                                         redirect_uri=s.google_redirect_uri)
-    state = secrets.token_urlsafe(24)
+    redirect_uri = redirect_uri or get_settings().google_redirect_uri
+    flow = _flow(redirect_uri)
+    state = secrets.token_urlsafe(32)
     url, _ = flow.authorization_url(access_type="offline", include_granted_scopes="true", prompt="consent", state=state)
-    _pending_states[state] = {"user_id": user_id, "code_verifier": getattr(flow, "code_verifier", None), "ts": time.time()}
+    with session_scope() as sess:
+        _purge_expired_states(sess)
+        sess.add(OAuthState(state=state, user_id=user_id, redirect_uri=redirect_uri,
+                            code_verifier=getattr(flow, "code_verifier", None)))
     return url
 
 
 def finish_web_flow(state: str, code: str) -> tuple[Optional[int], Any]:
-    from google_auth_oauthlib.flow import Flow
+    """Exchange the authorization code. The state is single-use and must not be expired."""
+    from backend.database.connection import session_scope
+    from backend.database.models import OAuthState
 
-    pending = _pending_states.pop(state, None)
-    if not pending or time.time() - pending["ts"] > 600:
+    if not state or not code:
+        raise GmailAuthError("Google did not return an authorization code. Please try again.")
+    with session_scope() as sess:
+        pending = sess.get(OAuthState, state)
+        if pending is not None:
+            sess.delete(pending)  # single use, even if the exchange below fails
+            data = {"user_id": pending.user_id, "code_verifier": pending.code_verifier,
+                    "redirect_uri": pending.redirect_uri, "created_at": pending.created_at}
+        else:
+            data = None
+    age = (datetime.now(timezone.utc) - data["created_at"]).total_seconds() if data else None
+    if data is None or age > get_settings().oauth_state_ttl_seconds:
         raise GmailAuthError("Invalid or expired OAuth state. Please start the connection again.")
-    s = get_settings()
-    flow = Flow.from_client_secrets_file(str(s.google_client_secrets_file), scopes=required_scopes(),
-                                         redirect_uri=s.google_redirect_uri, state=state)
-    if pending.get("code_verifier"):
-        flow.code_verifier = pending["code_verifier"]
+    flow = _flow(data["redirect_uri"], state=state)
+    if data.get("code_verifier"):
+        flow.code_verifier = data["code_verifier"]
     try:
-        flow.fetch_token(code=code)
+        flow.fetch_token(code=code)  # not retried: authorization codes are single-use
     except Exception as exc:
         raise GmailAuthError(f"Google rejected the authorization: {type(exc).__name__}") from exc
-    return pending["user_id"], flow.credentials
+    return data["user_id"], flow.credentials
+
+
+def email_allowed(email: str) -> bool:
+    allowed = get_settings().allowed_email_list
+    return not allowed or email.lower() in allowed
+
+
+def complete_login(state: str, code: str) -> int:
+    """Finish a web sign-in: exchange the code, enforce the allow-list, store encrypted tokens.
+
+    Returns the MailMind user id. Used by both the API callback and the Streamlit UI.
+    """
+    from backend.database.connection import session_scope
+    from backend.database.repository import get_or_create_user
+
+    _, creds = finish_web_flow(state, code)
+    email, name = connected_email(creds)
+    if not email:
+        raise GmailAuthError("Google did not share the account email address.")
+    if not email_allowed(email):
+        log.warning("Sign-in refused for an account that is not on the allow-list")
+        raise GmailAuthError("This Google account is not allowed to use this MailMind deployment.")
+    with session_scope() as sess:
+        user = get_or_create_user(sess, email, name, mode="live")
+        save_credentials(Repository(sess, user.id), creds)
+        uid = user.id
+    log.info("User %s connected Gmail", uid)
+    return uid
+
+
+def uses_desktop_client() -> bool:
+    """True when the OAuth client JSON is a 'Desktop app' client (local, single-machine use)."""
+    return oauth_configured() and _client_type() == "installed"
 
 
 def run_local_flow() -> Any:
@@ -184,7 +249,7 @@ def with_retries(fn: Callable[[], Any], what: str, max_attempts: int = 5) -> Any
             status = getattr(exc.resp, "status", 0)
             if status in (429, 500, 502, 503, 504) and attempt < max_attempts:
                 log.warning("Gmail %s returned %s; retrying in %.0fs", what, status, delay)
-                time.sleep(delay)
+                time.sleep(delay + random.uniform(0, delay / 2))  # jitter avoids synchronised retries
                 delay = min(delay * 2, 32)
                 continue
             if status in (401, 403):
@@ -193,7 +258,7 @@ def with_retries(fn: Callable[[], Any], what: str, max_attempts: int = 5) -> Any
         except (ConnectionError, TimeoutError, OSError) as exc:
             if attempt < max_attempts:
                 log.warning("Network error during Gmail %s; retrying in %.0fs", what, delay)
-                time.sleep(delay)
+                time.sleep(delay + random.uniform(0, delay / 2))
                 delay = min(delay * 2, 32)
                 continue
             raise GmailAPIError(f"Network error during Gmail {what}") from exc
@@ -250,7 +315,7 @@ def fetch_new_messages(repo: Repository, creds: Any) -> list[RawEmail]:
         try:
             page = None
             while True:
-                resp = with_retries(lambda: users.history().list(userId="me", startHistoryId=state.last_history_id,
+                resp = with_retries(lambda page=page: users.history().list(userId="me", startHistoryId=state.last_history_id,
                                                                  historyTypes=["messageAdded"], pageToken=page).execute(),
                                     "history.list")
                 for h in resp.get("history", []):
@@ -269,7 +334,7 @@ def fetch_new_messages(repo: Repository, creds: Any) -> list[RawEmail]:
         page = None
         q = f"newer_than:{s.gmail_initial_sync_days}d -in:chats"
         while len(ids) < s.gmail_max_results:
-            resp = with_retries(lambda: users.messages().list(userId="me", q=q, maxResults=min(100, s.gmail_max_results),
+            resp = with_retries(lambda page=page: users.messages().list(userId="me", q=q, maxResults=min(100, s.gmail_max_results),
                                                               pageToken=page).execute(), "messages.list")
             ids += [m["id"] for m in resp.get("messages", [])]
             page = resp.get("nextPageToken")
@@ -280,7 +345,7 @@ def fetch_new_messages(repo: Repository, creds: Any) -> list[RawEmail]:
 
     replied_threads: set[str] = set()
     try:
-        resp = with_retries(lambda: users.messages().list(userId="me", q=f"in:sent newer_than:{s.gmail_initial_sync_days}d",
+        resp = with_retries(lambda page=page: users.messages().list(userId="me", q=f"in:sent newer_than:{s.gmail_initial_sync_days}d",
                                                           maxResults=200).execute(), "sent.list")
         replied_threads = {m.get("threadId") for m in resp.get("messages", [])}
     except GmailAPIError:
@@ -288,7 +353,7 @@ def fetch_new_messages(repo: Repository, creds: Any) -> list[RawEmail]:
 
     out = []
     for mid in new_ids:
-        msg = with_retries(lambda: users.messages().get(userId="me", id=mid, format="full").execute(), "messages.get")
+        msg = with_retries(lambda mid=mid: users.messages().get(userId="me", id=mid, format="full").execute(), "messages.get")
         if "SENT" in msg.get("labelIds", []) and "INBOX" not in msg.get("labelIds", []):
             continue
         out.append(parse_message(msg, replied_threads))

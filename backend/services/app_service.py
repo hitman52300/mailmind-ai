@@ -228,12 +228,12 @@ class MailMindService:
 
     # --------------------------------------------------------------- emails
     def emails(self, *, categories=None, priorities=None, sender=None, search=None, date_from=None, date_to=None,
-               security=None, exclude_security=None, limit: int = 300) -> list[dict]:
+               security=None, exclude_security=None, limit: int = 300, offset: int = 0) -> list[dict]:
         with session_scope() as s:
             repo = Repository(s, self.user_id)
             rows = repo.list_emails(categories=categories, priorities=priorities, sender=sender,
                                     search=(search or "").strip()[:200] or None, date_from=date_from, date_to=date_to,
-                                    security=security, exclude_security=exclude_security, limit=limit)
+                                    security=security, exclude_security=exclude_security, limit=limit, offset=offset)
             return [email_dict(e) for e in rows]
 
     def important_emails(self, priorities=None, categories=None, date_from=None, date_to=None) -> list[dict]:
@@ -253,6 +253,24 @@ class MailMindService:
             d["changes"] = [{"type": c.change_type, "note": c.note} for c in repo.list_changes()
                             if c.source_email_id == email_id or any(c.old_deadline_id == x["id"] for x in d["deadlines"])]
             return d
+
+    def set_read(self, email_id: int, is_read: bool) -> dict:
+        with session_scope() as s:
+            e = Repository(s, self.user_id).get_email(email_id)
+            if e is None:
+                raise ValueError("Email not found")
+            e.is_read = bool(is_read)
+        return self.email_detail(email_id)  # type: ignore[return-value]
+
+    def logout_everywhere(self) -> None:
+        """Invalidate every session token issued to this user so far."""
+        with session_scope() as s:
+            u = Repository(s, self.user_id).user()
+            u.session_epoch = (u.session_epoch or 0) + 1
+
+    def session_epoch(self) -> int:
+        with session_scope() as s:
+            return Repository(s, self.user_id).user().session_epoch or 0
 
     def senders(self) -> list[str]:
         with session_scope() as s:

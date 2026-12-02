@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import re
-from typing import Optional
 
 from backend.database.models import Email
 from backend.database.repository import Repository

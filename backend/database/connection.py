@@ -16,8 +16,20 @@ _engine: Engine | None = None
 _SessionLocal: sessionmaker | None = None
 
 
+def normalize_url(url: str) -> str:
+    """Hosting providers (Render, Heroku, Supabase) hand out ``postgres://`` URLs; SQLAlchemy needs a driver."""
+    if url.startswith("postgres://"):
+        url = "postgresql://" + url[len("postgres://"):]
+    if url.startswith("postgresql://"):
+        url = "postgresql+psycopg://" + url[len("postgresql://"):]
+    return url
+
+
 def _make_engine(url: str) -> Engine:
+    url = normalize_url(url)
     kwargs: dict = {"future": True, "pool_pre_ping": True}
+    if url.startswith("postgresql"):
+        kwargs.update(pool_size=5, max_overflow=10, pool_recycle=1800)
     if url.startswith("sqlite"):
         kwargs["connect_args"] = {"check_same_thread": False}
         path = url.replace("sqlite:///", "")
@@ -38,9 +50,42 @@ def init_db(url: str | None = None) -> Engine:
     global _engine, _SessionLocal
     url = url or get_settings().database_url
     _engine = _make_engine(url)
-    Base.metadata.create_all(_engine)
+    if get_settings().db_auto_create:
+        migrate(_engine)
     _SessionLocal = sessionmaker(bind=_engine, expire_on_commit=False, future=True)
     return _engine
+
+
+MIGRATIONS_DIR = Path(__file__).resolve().parents[2] / "migrations"
+BASELINE_REVISION = "0001"
+
+
+def migrate(engine: Engine) -> None:
+    """Bring the schema up to date with Alembic.
+
+    * empty database           -> run all migrations
+    * database created by an older MailMind (tables exist, no alembic_version) -> stamp the baseline, then upgrade
+    * Alembic/migrations missing (e.g. a trimmed desktop build) -> fall back to create_all
+    """
+    try:
+        from alembic import command
+        from alembic.config import Config
+    except ImportError:  # pragma: no cover
+        Base.metadata.create_all(engine)
+        return
+    if not (MIGRATIONS_DIR / "env.py").exists():  # pragma: no cover
+        Base.metadata.create_all(engine)
+        return
+    from sqlalchemy import inspect
+
+    cfg = Config()
+    cfg.set_main_option("script_location", str(MIGRATIONS_DIR))
+    with engine.begin() as conn:
+        cfg.attributes["connection"] = conn
+        tables = set(inspect(conn).get_table_names())
+        if "users" in tables and "alembic_version" not in tables:
+            command.stamp(cfg, BASELINE_REVISION)
+        command.upgrade(cfg, "head")
 
 
 def get_engine() -> Engine:

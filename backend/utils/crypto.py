@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import os
 from functools import lru_cache
-from pathlib import Path
 
 from cryptography.fernet import Fernet, InvalidToken
 
@@ -19,7 +18,15 @@ _KEY_FILE = DATA_DIR / "data" / "secrets" / "token.key"
 
 @lru_cache
 def _fernet() -> Fernet:
-    key = get_settings().token_encryption_key
+    return Fernet(_fernet_key().encode())
+
+
+@lru_cache
+def _fernet_key() -> str:
+    settings = get_settings()
+    key = settings.token_encryption_key
+    if not key and settings.is_production:
+        raise RuntimeError("MAILMIND_TOKEN_ENCRYPTION_KEY is required in production")
     if not key:
         _KEY_FILE.parent.mkdir(parents=True, exist_ok=True)
         if _KEY_FILE.exists():
@@ -31,7 +38,7 @@ def _fernet() -> Fernet:
                 os.chmod(_KEY_FILE, 0o600)
             except OSError:  # pragma: no cover - Windows
                 pass
-    return Fernet(key.encode() if isinstance(key, str) else key)
+    return key.decode() if isinstance(key, bytes) else key
 
 
 def encrypt(plaintext: str) -> str:
@@ -47,9 +54,14 @@ def decrypt(ciphertext: str) -> str:
 
 def secret_key() -> bytes:
     """Key used to sign API session tokens."""
-    s = get_settings().secret_key
+    settings = get_settings()
+    s = settings.secret_key
     if s:
         return s.encode()
-    # derive a stable key from the Fernet key so local setups work without extra config
+    if settings.is_production:
+        raise RuntimeError("MAILMIND_SECRET_KEY is required in production")
+    # Derive a separate, stable key from the Fernet key so local setups work without extra config.
+    # (Uses HMAC over the key string; does not rely on private attributes of the Fernet object.)
     import hashlib
-    return hashlib.sha256(b"mailmind-session" + _fernet()._signing_key).digest()  # noqa: SLF001
+    import hmac
+    return hmac.new(_fernet_key().encode(), b"mailmind-session-signing", hashlib.sha256).digest()

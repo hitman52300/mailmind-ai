@@ -1,8 +1,11 @@
 """Logging with automatic redaction of secrets (tokens, keys, passwords)."""
 from __future__ import annotations
 
+import contextvars
+import json
 import logging
 import re
+from datetime import datetime, timezone
 from logging.handlers import RotatingFileHandler
 
 from config import get_settings
@@ -36,6 +39,32 @@ class RedactingFilter(logging.Filter):
         return True
 
 
+# Set per API request by the request-id middleware so every log line can be correlated.
+request_id_var: contextvars.ContextVar[str] = contextvars.ContextVar("request_id", default="-")
+
+
+class RequestIdFilter(logging.Filter):
+    def filter(self, record: logging.LogRecord) -> bool:
+        record.request_id = request_id_var.get()
+        return True
+
+
+class JsonFormatter(logging.Formatter):
+    """One JSON object per line, for log aggregators (Render, Loki, CloudWatch, ...)."""
+
+    def format(self, record: logging.LogRecord) -> str:
+        data = {
+            "ts": datetime.fromtimestamp(record.created, timezone.utc).isoformat(timespec="milliseconds"),
+            "level": record.levelname,
+            "logger": record.name,
+            "msg": record.getMessage(),
+            "request_id": getattr(record, "request_id", "-"),
+        }
+        if record.exc_info:
+            data["exc"] = redact(self.formatException(record.exc_info))
+        return json.dumps(data, ensure_ascii=False)
+
+
 _configured = False
 
 
@@ -44,18 +73,22 @@ def setup_logging() -> None:
     if _configured:
         return
     s = get_settings()
-    s.log_dir.mkdir(parents=True, exist_ok=True)
     root = logging.getLogger("mailmind")
     root.setLevel(s.log_level.upper())
-    fmt = logging.Formatter("%(asctime)s %(levelname)s %(name)s: %(message)s")
-    fh = RotatingFileHandler(s.log_dir / "mailmind.log", maxBytes=2_000_000, backupCount=3, encoding="utf-8")
-    fh.setFormatter(fmt)
-    fh.addFilter(RedactingFilter())
-    sh = logging.StreamHandler()
-    sh.setFormatter(fmt)
-    sh.addFilter(RedactingFilter())
-    root.addHandler(fh)
-    root.addHandler(sh)
+    if s.log_format == "json":
+        fmt: logging.Formatter = JsonFormatter()
+    else:
+        fmt = logging.Formatter("%(asctime)s %(levelname)s %(name)s [%(request_id)s]: %(message)s")
+    handlers: list[logging.Handler] = [logging.StreamHandler()]
+    if s.log_to_file:
+        s.log_dir.mkdir(parents=True, exist_ok=True)
+        handlers.append(RotatingFileHandler(s.log_dir / "mailmind.log", maxBytes=2_000_000, backupCount=3,
+                                            encoding="utf-8"))
+    for h in handlers:
+        h.setFormatter(fmt)
+        h.addFilter(RequestIdFilter())
+        h.addFilter(RedactingFilter())
+        root.addHandler(h)
     root.propagate = False
     _configured = True
 

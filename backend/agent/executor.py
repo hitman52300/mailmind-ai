@@ -2,7 +2,6 @@
 step/retry limits, measures time and logs every tool call to AGENT_LOGS."""
 from __future__ import annotations
 
-import re
 import time
 from typing import Any
 

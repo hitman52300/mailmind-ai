@@ -141,7 +141,6 @@ def main() -> None:
                                           for m in mids if emails[m].security_label != labels[m]["security"]]}
 
         # 4. deadline extraction + date normalisation --------------------------------
-        fam = lambda t: {"examination": "exam", "viva": "exam", "examination_form": "exam_form"}.get(t, t)  # noqa: E731
         dtp = dfp = dfn = exact_time = verify_ok = verify_total = undated_tp = 0
         d_errors = []
         for m in mids:

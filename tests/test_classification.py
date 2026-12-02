@@ -1,4 +1,4 @@
-from backend.services import classification, importance, security
+from backend.services import importance, security
 from backend.utils import clock
 from tests.conftest import by_mid
 

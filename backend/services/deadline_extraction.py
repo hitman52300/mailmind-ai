@@ -26,7 +26,7 @@ from backend.database.models import Deadline, DeadlineChange, Email
 from backend.database.repository import Repository
 from backend.llm.client import LLMResponseError, LLMUnavailable, get_llm, wrap_untrusted
 from backend.schemas.deadline_schema import ExtractedDeadline, LLMDeadlineOutput
-from backend.services.date_parser import DateMention, attach_time, find_dates, find_times
+from backend.services.date_parser import attach_time, find_dates, find_times
 from backend.utils import clock
 from backend.utils.logging_config import get_logger
 from backend.utils.text import split_sentences, tokenize
@@ -303,7 +303,7 @@ def extract_deadlines(ctx: EmailContext, use_llm: bool = True) -> list[Extracted
 # ---------------------------------------------------------------- storage
 
 def _dedupe_key(email_id: int, it: ExtractedDeadline) -> str:
-    h = hashlib.sha1(it.title.lower().encode()).hexdigest()[:8]
+    h = hashlib.sha1(it.title.lower().encode(), usedforsecurity=False).hexdigest()[:8]
     return f"{email_id}:{it.deadline_type}:{it.deadline.date().isoformat() if it.deadline else 'undated'}:{h}"
 
 

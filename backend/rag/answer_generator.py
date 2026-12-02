@@ -19,7 +19,7 @@ from typing import Optional
 
 from config import get_settings
 from backend.llm.client import LLMUnavailable, get_llm, wrap_untrusted
-from backend.rag.hybrid_retriever import RetrievedChunk, norm_tokens
+from backend.rag.hybrid_retriever import RetrievedChunk
 from backend.rag.reranker import coverage
 from backend.schemas.agent_schema import Citation
 from backend.utils import clock
@@ -75,14 +75,12 @@ def extractive_answer(question: str, chunks: list[RetrievedChunk], max_points: i
     chunks = relevant(chunks)
     if not chunks:
         return GroundedAnswer(NO_ANSWER, grounded=True)
-    q = set(norm_tokens(question))
     wants_date = bool(WHEN_Q.search(question))
     picks: list[tuple[float, RetrievedChunk, str]] = []
     for rank, c in enumerate(chunks):
         sents = split_sentences(c.body)
         scored = []
         for s in sents:
-            toks = set(norm_tokens(s))
             cov = coverage(question, s)
             score = cov + 0.5 * c.score - 0.03 * rank
             # a heading such as "Eligibility criteria:" that matches the question introduces the answer list

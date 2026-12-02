@@ -19,7 +19,7 @@ from backend.rag.answer_generator import generate_answer
 from backend.rag.hybrid_retriever import HybridRetriever, RetrievalFilters
 from backend.schemas.email_schema import CATEGORIES
 from backend.services import (
-    briefing as briefing_mod, calendar_service, classification, deadline_extraction, email_ingestion, reply_assistant,
+    briefing as briefing_mod, calendar_service, classification, email_ingestion, reply_assistant,
     security, summarization, task_ranking,
 )
 from backend.utils import clock

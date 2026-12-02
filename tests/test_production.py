@@ -1,0 +1,233 @@
+"""Production-readiness tests: config validation, API hardening, sessions, OAuth state, logging, migrations."""
+import json
+import logging
+from datetime import datetime, timedelta, timezone
+
+import pytest
+from fastapi.testclient import TestClient
+
+from config import Settings
+
+
+@pytest.fixture(scope="module")
+def client():
+    from backend.main import app
+    with TestClient(app) as c:
+        yield c
+
+
+@pytest.fixture(scope="module")
+def token(client, demo_user):
+    return client.post("/api/auth/demo").json()["session_token"]
+
+
+# ------------------------------------------------------------------ config
+GOOD_KEY = "Wj_4wfv8PjrRaJ5NruaXQw9KJ3c5FTtBpqLfDr7mprs="
+
+
+def _prod(**kw):
+    base = dict(environment="production", token_encryption_key=GOOD_KEY, secret_key="x" * 40,
+                database_url="postgresql://u:p@db/mailmind", mode="live",
+                google_redirect_uri="https://api.example.com/api/auth/google/callback",
+                ui_base_url="https://app.example.com", cors_origins="https://app.example.com")
+    base.update(kw)
+    return Settings(_env_file=None, **base)
+
+
+def test_production_config_ok():
+    assert _prod().production_problems() == []
+    _prod().validate_for_production()
+
+
+@pytest.mark.parametrize("override, fragment", [
+    ({"token_encryption_key": None}, "TOKEN_ENCRYPTION_KEY"),
+    ({"token_encryption_key": "not-a-key"}, "not a valid Fernet"),
+    ({"secret_key": "short"}, "SECRET_KEY"),
+    ({"google_redirect_uri": "http://api.example.com/cb"}, "https://"),
+    ({"frontend_url": "http://app.example.com"}, "FRONTEND_URL"),
+    ({"database_url": "sqlite:///x.db"}, "SQLite"),
+    ({"cors_origins": "*"}, "explicit origins"),
+])
+def test_production_config_rejects_unsafe(override, fragment):
+    problems = _prod(**override).production_problems()
+    assert any(fragment in p for p in problems), problems
+    with pytest.raises(RuntimeError):
+        _prod(**override).validate_for_production()
+
+
+def test_development_config_never_raises():
+    Settings(_env_file=None, environment="development").validate_for_production()
+
+
+def test_cors_includes_frontend_and_dev_origin():
+    s = Settings(_env_file=None, frontend_url="https://ui.example.com/")
+    assert "https://ui.example.com" in s.cors_origin_list
+    assert "http://localhost:5173" in s.cors_origin_list
+
+
+# ------------------------------------------------------------------ API hardening
+def test_health_ready_and_headers(client):
+    r = client.get("/api/health")
+    assert r.status_code == 200 and r.json()["status"] == "ok"
+    assert r.headers["X-Content-Type-Options"] == "nosniff"
+    assert r.headers["X-Frame-Options"] == "DENY"
+    assert r.headers["Cache-Control"] == "no-store"
+    assert len(r.headers["X-Request-ID"]) >= 8
+    assert client.get("/api/ready").json() == {"status": "ready", "database": "ok"}
+
+
+def test_request_id_is_echoed_and_sanitised(client):
+    assert client.get("/api/health", headers={"X-Request-ID": "abc-123"}).headers["X-Request-ID"] == "abc-123"
+    assert client.get("/api/health", headers={"X-Request-ID": "a\"b<c>"}).headers["X-Request-ID"] == "abc"
+
+
+def test_public_config(client):
+    body = client.get("/api/auth/config").json()
+    assert body["demo_enabled"] is True and "google_configured" in body
+
+
+@pytest.mark.parametrize("bad", ["garbage", "abc.def", "bm90anNvbg==.0000", ""])
+def test_malformed_tokens_are_401_not_500(client, bad):
+    assert client.get("/api/auth/status", headers={"X-Session-Token": bad}).status_code == 401
+
+
+def test_logout_revokes_all_tokens(client, demo_user):
+    t1 = client.post("/api/auth/demo").json()["session_token"]
+    t2 = client.post("/api/auth/demo").json()["session_token"]
+    assert client.get("/api/auth/status", headers={"X-Session-Token": t1}).status_code == 200
+    assert client.post("/api/auth/logout", headers={"X-Session-Token": t1}).json() == {"logged_out": True}
+    for t in (t1, t2):
+        r = client.get("/api/auth/status", headers={"X-Session-Token": t})
+        assert r.status_code == 401 and "revoked" in r.json()["detail"]
+    t3 = client.post("/api/auth/demo").json()["session_token"]
+    assert client.get("/api/auth/status", headers={"X-Session-Token": t3}).status_code == 200
+
+
+def test_new_endpoints(client):
+    h = {"X-Session-Token": client.post("/api/auth/demo").json()["session_token"]}
+    page1 = client.get("/api/emails?limit=5", headers=h).json()
+    page2 = client.get("/api/emails?limit=5&offset=5", headers=h).json()
+    assert len(page1) == 5 and len(page2) == 5 and not {e["id"] for e in page1} & {e["id"] for e in page2}
+    eid = page1[0]["id"]
+    assert client.patch(f"/api/emails/{eid}", json={"is_read": True}, headers=h).json()["is_read"] is True
+    assert client.patch(f"/api/emails/{eid}", json={"is_read": False}, headers=h).json()["is_read"] is False
+    assert client.patch("/api/emails/999999", json={"is_read": True}, headers=h).status_code == 404
+    assert isinstance(client.get("/api/emails/senders", headers=h).json(), list)
+    assert all(d["deadline"] for d in client.get("/api/calendar", headers=h).json())
+    assert "preferences" in client.get("/api/settings", headers=h).json()
+    r = client.patch("/api/settings", json={"briefing_frequency": "weekly"}, headers=h)
+    assert r.json()["preferences"]["briefing_frequency"] == "weekly"
+    assert client.patch("/api/settings", json={"timezone": "Mars/Base"}, headers=h).status_code == 400
+    client.patch("/api/settings", json={"briefing_frequency": "daily"}, headers=h)
+    client.post("/api/assistant/ask", json={"question": "Any exams?", "session_id": "t-hist"}, headers=h)
+    assert client.get("/api/assistant/history?session_id=t-hist", headers=h).json()[0]["role"] == "user"
+
+
+def test_rate_limiter():
+    from backend.utils.rate_limit import RateLimiter
+    rl = RateLimiter(3)
+    assert [rl.allow("a") for _ in range(4)] == [True, True, True, False]
+    assert rl.allow("b")
+    assert all(RateLimiter(0).allow("x") for _ in range(100))
+
+
+def test_spa_is_served_with_fallback(tmp_path, monkeypatch):
+    from config import get_settings
+    from backend import main
+    (tmp_path / "assets").mkdir()
+    (tmp_path / "index.html").write_text("<html>spa</html>")
+    (tmp_path / "assets" / "app.js").write_text("console.log(1)")
+    monkeypatch.setattr(get_settings(), "web_dist_dir", tmp_path)
+    app = main.create_app()
+    with TestClient(app) as c:
+        assert c.get("/").text == "<html>spa</html>"
+        assert c.get("/dashboard/deep/link").text == "<html>spa</html>"
+        assert c.get("/assets/app.js").text == "console.log(1)"
+        assert c.get("/api/does-not-exist").status_code == 404
+        assert "spa" in c.get("/../../etc/passwd").text  # traversal falls back to index, never leaks files
+
+
+# ------------------------------------------------------------------ OAuth state
+def test_oauth_state_is_single_use_and_expires(monkeypatch):
+    from backend.database.connection import session_scope
+    from backend.database.models import OAuthState
+    from backend.services import gmail_service
+
+    with session_scope() as s:
+        s.add(OAuthState(state="old", redirect_uri="https://x/", created_at=datetime.now(timezone.utc) - timedelta(hours=2)))
+        s.add(OAuthState(state="fresh", redirect_uri="https://x/"))
+    with pytest.raises(gmail_service.GmailAuthError, match="expired"):
+        gmail_service.finish_web_flow("old", "code")
+    with pytest.raises(gmail_service.GmailAuthError, match="expired"):
+        gmail_service.finish_web_flow("unknown", "code")
+
+    class FakeFlow:
+        code_verifier = None
+        credentials = "creds"
+
+        def fetch_token(self, code):
+            assert code == "the-code"
+
+    monkeypatch.setattr(gmail_service, "_flow", lambda redirect_uri, state=None: FakeFlow())
+    assert gmail_service.finish_web_flow("fresh", "the-code") == (None, "creds")
+    with pytest.raises(gmail_service.GmailAuthError):  # replay is refused
+        gmail_service.finish_web_flow("fresh", "the-code")
+
+
+def test_allow_list(monkeypatch):
+    from config import get_settings
+    from backend.services import gmail_service
+    monkeypatch.setattr(get_settings(), "allowed_emails", "me@uni.edu")
+    assert gmail_service.email_allowed("ME@uni.edu")
+    assert not gmail_service.email_allowed("someone@else.com")
+    monkeypatch.setattr(get_settings(), "allowed_emails", "")
+    assert gmail_service.email_allowed("anyone@x.com")
+
+
+def test_callback_redirects_to_frontend(client, monkeypatch):
+    from config import get_settings
+    from backend.services import gmail_service
+    monkeypatch.setattr(get_settings(), "frontend_url", "https://ui.example.com")
+    monkeypatch.setattr(gmail_service, "complete_login", lambda state, code: 1)
+    r = client.get("/api/auth/google/callback?state=s&code=c", follow_redirects=False)
+    assert r.status_code == 303 and r.headers["location"].startswith("https://ui.example.com/#/auth/callback?token=")
+    r = client.get("/api/auth/google/callback?state=s&error=access_denied", follow_redirects=False)
+    assert "#/auth/callback?error=" in r.headers["location"]
+
+
+# ------------------------------------------------------------------ logging
+def test_json_log_format_redacts_secrets():
+    from backend.utils.logging_config import JsonFormatter, RedactingFilter, request_id_var
+    rec = logging.LogRecord("mailmind.t", logging.INFO, __file__, 1, "token ya29.abcdefgh123 used", (), None)
+    RedactingFilter().filter(rec)
+    tok = request_id_var.set("rid-1")
+    try:
+        rec.request_id = request_id_var.get()
+        data = json.loads(JsonFormatter().format(rec))
+    finally:
+        request_id_var.reset(tok)
+    assert data["request_id"] == "rid-1" and "ya29" not in data["msg"] and data["level"] == "INFO"
+
+
+# ------------------------------------------------------------------ migrations
+def test_migrations_match_models(tmp_path):
+    """The Alembic history must produce exactly the schema the ORM models describe."""
+    from alembic.autogenerate import compare_metadata
+    from alembic.migration import MigrationContext
+    from sqlalchemy import create_engine
+    from backend.database.connection import migrate
+    from backend.database.models import Base
+
+    engine = create_engine(f"sqlite:///{tmp_path / 'm.db'}")
+    migrate(engine)
+    with engine.connect() as conn:
+        diff = compare_metadata(MigrationContext.configure(conn, opts={"compare_type": False}), Base.metadata)
+    assert diff == []
+
+
+def test_secret_key_derivation_without_explicit_secret(monkeypatch):
+    from config import get_settings
+    from backend.utils import crypto
+    monkeypatch.setattr(get_settings(), "secret_key", None)
+    k = crypto.secret_key()
+    assert isinstance(k, bytes) and len(k) == 32 and k == crypto.secret_key()

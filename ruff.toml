@@ -1,0 +1,19 @@
+line-length = 120
+target-version = "py311"
+extend-exclude = ["packaging", "data"]
+
+[lint]
+select = ["E", "F", "W", "I", "B", "S"]
+ignore = [
+  "E501",   # long lines are wrapped by hand
+  "I001",   # import order is grouped by hand
+  "B008",   # FastAPI Depends() in defaults
+  "S101",   # assert in tests
+  "S311",   # random is used for jitter, not crypto
+  "B904", "B905", "B007", "E702", "E741",  # style choices in the existing code base
+]
+
+[lint.per-file-ignores]
+"tests/*" = ["S", "B"]
+"scripts/*" = ["S"]
+"migrations/*" = ["S"]

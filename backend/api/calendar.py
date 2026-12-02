@@ -12,6 +12,12 @@ from backend.services.calendar_service import CalendarError
 router = APIRouter(prefix="/api/calendar", tags=["calendar"])
 
 
+@router.get("")
+def items(svc: MailMindService = Depends(current_service)) -> list[dict]:
+    """All dated deadlines/events, for a calendar view."""
+    return svc.calendar_items()
+
+
 @router.post("/{deadline_id}/prepare")
 def prepare(deadline_id: int, svc: MailMindService = Depends(current_service)) -> dict:
     try:

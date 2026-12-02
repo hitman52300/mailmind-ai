@@ -73,7 +73,7 @@ class HashingEmbedder:
         for t in texts:
             vec = [0.0] * self.dim
             for feat, val in self._features(t).items():
-                h = int.from_bytes(hashlib.md5(feat.encode()).digest()[:8], "little")
+                h = int.from_bytes(hashlib.md5(feat.encode(), usedforsecurity=False).digest()[:8], "little")
                 idx, sign = h % self.dim, (1.0 if (h >> 63) & 1 else -1.0)
                 vec[idx] += sign * (1 + math.log(val)) if val >= 1 else sign * val
             n = math.sqrt(sum(v * v for v in vec)) or 1.0

@@ -1,7 +1,7 @@
 """AI assistant route (agent + RAG) and agent logs."""
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, Field
 
 from backend.api.deps import current_service
@@ -20,8 +20,14 @@ def ask(body: Ask, svc: MailMindService = Depends(current_service)) -> dict:
     return svc.ask(body.question, body.session_id)
 
 
+@router.get("/history")
+def history(session_id: str = Query("api", max_length=64, pattern=r"^[A-Za-z0-9_\-]+$"),
+            svc: MailMindService = Depends(current_service)) -> list[dict]:
+    return svc.chat_history(session_id)
+
+
 @router.get("/search")
-def search(q: str, svc: MailMindService = Depends(current_service)) -> list[dict]:
+def search(q: str = Query(..., min_length=1, max_length=500), svc: MailMindService = Depends(current_service)) -> list[dict]:
     return svc.search(q[:500])
 
 

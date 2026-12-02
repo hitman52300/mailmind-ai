@@ -25,7 +25,7 @@ from backend.database.models import Deadline, Email, Task
 from backend.database.repository import Repository
 from backend.schemas.deadline_schema import ExtractedDeadline, ExtractedTask
 from backend.services.date_parser import attach_time, find_dates
-from backend.services.deadline_extraction import GENERIC, EmailContext, clean_subject, deadline_priority, topic_tokens
+from backend.services.deadline_extraction import EmailContext, clean_subject, deadline_priority, topic_tokens
 from backend.utils import clock
 from backend.utils.logging_config import get_logger
 from backend.utils.text import parse_sender, split_sentences, tokenize
