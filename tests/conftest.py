@@ -9,7 +9,7 @@ _TMP = Path(tempfile.mkdtemp(prefix="mailmind-test-"))
 os.environ.update({
     "MAILMIND_MODE": "demo",
     "MAILMIND_LLM_PROVIDER": "none",
-    "MAILMIND_DATABASE_URL": f"sqlite:///{(_TMP / 'test.db').as_posix()}",
+    "MAILMIND_DATABASE_URL": os.environ.get("MAILMIND_TEST_DATABASE_URL") or f"sqlite:///{(_TMP / 'test.db').as_posix()}",
     "MAILMIND_CHROMA_DIR": str(_TMP / "chroma"),
     "MAILMIND_EMBEDDING_BACKEND": os.environ.get("MAILMIND_EMBEDDING_BACKEND", "hashing"),
     "MAILMIND_LOG_DIR": str(_TMP / "logs"),

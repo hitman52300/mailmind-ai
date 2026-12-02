@@ -356,8 +356,13 @@ class MailMindAgent:
     def _compose_update_task(self, q, results, cites, ctx):
         d = self._data(results, "update_task_status")
         if not d:
-            return "", [], []
-        return f"Updated task \"{d['title']}\" to {d['status']}.", [], []
+            return ("I couldn't tell which task you mean, so nothing was changed. Please use the task's title, "
+                    "or update it from the Tasks page."), [], []
+        if d["current_status"] == d["proposed_status"]:
+            return f"Task \"{d['title']}\" is already {d['current_status']}.", [], []
+        return (f"Do you want to mark \"{d['title']}\" as {d['proposed_status']}? Nothing has been changed yet; "
+                "confirm below."), [SuggestedAction(type="update_task", label=f"Mark as {d['proposed_status']}",
+                                                     payload={"task_id": d["task_id"], "status": d["proposed_status"]})], []
 
     def _compose_sync(self, q, results, cites, ctx):
         d = self._data(results, "synchronize_inbox")

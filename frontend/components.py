@@ -48,8 +48,16 @@ def inject_css() -> None:
 
 
 def esc(s) -> str:
-    """All email-derived text is escaped before rendering (emails are untrusted)."""
-    return html.escape(str(s or ""))
+    """All email-derived text is escaped before rendering (emails are untrusted).
+
+    HTML is escaped, and the characters that build Markdown links/images ([ ] ( )) plus the $ that starts
+    LaTeX are turned into HTML entities. Entities display correctly both in Markdown and inside HTML cards,
+    so an email can never inject a clickable link or a remote (tracking) image into the UI.
+    """
+    out = html.escape(str(s or ""))
+    for ch, ent in (("[", "&#91;"), ("]", "&#93;"), ("(", "&#40;"), (")", "&#41;"), ("$", "&#36;")):
+        out = out.replace(ch, ent)
+    return out
 
 
 def badge(text: str, cls: str | None = None) -> str:

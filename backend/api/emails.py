@@ -7,7 +7,7 @@ from typing import Literal, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 
-from backend.api.deps import current_service
+from backend.api.deps import current_service, date_range
 from backend.services.app_service import MailMindService
 
 router = APIRouter(prefix="/api/emails", tags=["emails"])
@@ -29,6 +29,7 @@ def list_emails(search: Optional[str] = Query(None, max_length=200), category: O
                 date_from: Optional[datetime] = None, date_to: Optional[datetime] = None,
                 limit: int = Query(200, ge=1, le=1000), offset: int = Query(0, ge=0),
                 svc: MailMindService = Depends(current_service)) -> list[dict]:
+    date_from, date_to = date_range(date_from, date_to)
     return svc.emails(categories=category, priorities=priority, sender=sender, search=search, date_from=date_from,
                       date_to=date_to, limit=limit, offset=offset)
 
@@ -56,6 +57,7 @@ def briefing(kind: Literal["morning", "evening", "weekly"] = "morning", svc: Mai
 @router.get("/summary")
 def summary(date_from: Optional[datetime] = None, date_to: Optional[datetime] = None, category: Optional[str] = None,
             svc: MailMindService = Depends(current_service)) -> dict:
+    date_from, date_to = date_range(date_from, date_to)
     return svc.summarize(date_from, date_to, category)
 
 

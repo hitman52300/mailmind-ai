@@ -12,7 +12,7 @@ def render(svc, status) -> None:
     c = st.columns(4)
     metric("Spam", o["total_spam"], c[0])
     metric("Phishing alerts", o["phishing"], c[1])
-    metric("Low-risk flags", o["suspicious"], c[2])
+    metric("Low-risk flags", o["low_risk"], c[2])
     metric("Promotional", o["promotional"], c[3])
     st.caption("MailMind never deletes emails, clicks links or opens attachments. Phishing needs at least two independent "
                "signal groups (deception + request); a single keyword never flags an email. Automated checks are not a "

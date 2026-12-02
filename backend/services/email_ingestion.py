@@ -17,6 +17,8 @@ from typing import Iterable, Optional
 
 from config import get_settings
 from backend.database.models import Email
+from sqlalchemy.exc import IntegrityError
+
 from backend.database.repository import Repository
 from backend.rag.hybrid_retriever import HybridRetriever
 from backend.schemas.email_schema import Attachment, RawEmail
@@ -135,11 +137,17 @@ def ingest(repo: Repository, raws: Iterable[RawEmail], use_llm: bool = True) -> 
     for raw in raws:
         stats.fetched += 1
         try:
-            email, status = store_raw(repo, raw)
+            # A savepoint per email: if one insert fails (e.g. a duplicate written by a concurrent sync),
+            # only that email is rolled back and the rest of the batch continues on a healthy session.
+            with repo.s.begin_nested():
+                email, status = store_raw(repo, raw)
+        except IntegrityError:
+            stats.skipped_existing += 1
+            continue
         except Exception as exc:
             stats.failed += 1
-            stats.errors.append(f"{raw.message_id}: {exc}")
-            log.error("Could not store %s: %s", raw.message_id, exc)
+            stats.errors.append(f"{raw.message_id}: {type(exc).__name__}")
+            log.error("Could not store %s: %s", raw.message_id, type(exc).__name__)
             continue
         if status == "existing":
             stats.skipped_existing += 1
@@ -148,7 +156,14 @@ def ingest(repo: Repository, raws: Iterable[RawEmail], use_llm: bool = True) -> 
             stats.duplicates += 1
             continue
         stats.stored += 1
-        process_email(repo, email, retriever, use_llm=use_llm)
+        try:
+            with repo.s.begin_nested():
+                process_email(repo, email, retriever, use_llm=use_llm)
+        except Exception as exc:  # database-level failure while saving the results for this email
+            log.error("Could not save analysis for %s: %s", raw.message_id, type(exc).__name__)
+            email = repo.get_email_by_message_id(raw.message_id) or email
+            if email.id is not None:
+                email.processing_status, email.processing_error = "failed", type(exc).__name__
         if email.processing_status == "processed":
             stats.processed += 1
         else:

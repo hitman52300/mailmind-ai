@@ -17,6 +17,11 @@ from backend.database.models import (
     SyncState, Task, User, UserPreference,
 )
 
+def _like_escape(value: str) -> str:
+    """Make %, _ and the escape character match literally inside a LIKE pattern."""
+    return value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+
+
 PRIORITY_ORDER = {"Critical": 0, "High": 1, "Medium": 2, "Low": 3}
 
 
@@ -125,10 +130,11 @@ class Repository:
         if exclude_security:
             q = q.where(func.coalesce(Email.user_security_override, Email.security_label).not_in(list(exclude_security)))
         if sender:
-            q = q.where(Email.sender.ilike(f"%{sender}%"))
+            q = q.where(Email.sender.ilike(f"%{_like_escape(sender)}%", escape="\\"))
         if search:
-            like = f"%{search}%"
-            q = q.where(or_(Email.subject.ilike(like), Email.body.ilike(like), Email.sender.ilike(like)))
+            like = f"%{_like_escape(search)}%"
+            q = q.where(or_(Email.subject.ilike(like, escape="\\"), Email.body.ilike(like, escape="\\"),
+                            Email.sender.ilike(like, escape="\\")))
         if date_from:
             q = q.where(Email.received_at >= date_from)
         if date_to:

@@ -11,6 +11,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import text
 
 from config import get_settings
+from backend.api.deps import unverified_rate_key
 from backend.api import assistant, auth, calendar, deadlines, emails, settings as settings_api
 from backend.database.connection import get_engine, init_db
 from backend.services.notification_service import start_scheduler, stop_scheduler
@@ -55,8 +56,12 @@ def create_app() -> FastAPI:
         start = time.perf_counter()
         try:
             path = request.url.path
-            client = request.client.host if request.client else "unknown"
-            if path.startswith("/api/") and path not in _PROBES and not limiter.allow(client):
+            # Authenticated requests are limited per user; anonymous ones per client IP. Run uvicorn with
+            # --proxy-headers behind a reverse proxy so request.client is the real visitor, not the proxy.
+            token_hdr = request.headers.get("X-Session-Token")
+            key = (unverified_rate_key(token_hdr) if token_hdr else None) or \
+                f"ip:{request.client.host if request.client else 'unknown'}"
+            if path.startswith("/api/") and path not in _PROBES and not limiter.allow(key):
                 response = JSONResponse(status_code=429, content={"detail": "Too many requests. Slow down."},
                                         headers={"Retry-After": "60"})
             else:

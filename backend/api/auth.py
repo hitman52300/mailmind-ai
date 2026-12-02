@@ -1,11 +1,13 @@
 """Authentication routes: Demo Mode login, Google OAuth (read-only Gmail) connect/callback, disconnect."""
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, HTTPException
-from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 
+import hashlib
+import hmac
 from html import escape
-from urllib.parse import urlencode
+from urllib.parse import parse_qs, urlencode, urlparse
 
 from config import get_settings
 from backend.api.deps import current_service, issue_token
@@ -43,25 +45,55 @@ def demo_login() -> dict:
     return {"session_token": issue_token(uid), "user_id": uid, "mode": "demo"}
 
 
+STATE_COOKIE = "mm_oauth_state"
+
+
+def _bind_state_to_browser(response, authorization_url: str) -> None:  # noqa: ANN001
+    """Login-CSRF protection: remember (a hash of) the OAuth state in an HttpOnly cookie on the browser that
+    started sign-in. The callback only accepts a state whose hash matches this browser's cookie, so a callback
+    link prepared by someone else cannot sign the victim into the attacker's account."""
+    state = parse_qs(urlparse(authorization_url).query).get("state", [""])[0]
+    s = get_settings()
+    response.set_cookie(STATE_COOKIE, _state_hash(state), max_age=s.oauth_state_ttl_seconds, httponly=True,
+                        secure=s.is_production or s.google_redirect_uri.startswith("https://"),
+                        samesite="lax", path="/api/auth/google")
+
+
+def _state_hash(state: str) -> str:
+    return hashlib.sha256(f"mailmind-oauth:{state}".encode()).hexdigest()
+
+
 @router.get("/google/login")
-def google_login(svc: MailMindService = Depends(current_service)) -> dict:
+def google_login(svc: MailMindService = Depends(current_service)):
+    """Same as /google/start, for clients that need the URL as JSON. Navigate the same browser to it."""
     try:
-        return {"authorization_url": gmail_service.start_web_flow(svc.user_id)}
+        url = gmail_service.start_web_flow(svc.user_id)
     except gmail_service.GmailAuthError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
+    resp = JSONResponse({"authorization_url": url})
+    _bind_state_to_browser(resp, url)
+    return resp
 
 
 @router.get("/google/start")
 def google_start_new_user() -> RedirectResponse:
-    """Start OAuth for a new live-mode user (no session yet)."""
+    """Start Google sign-in. Open this with a full-page navigation (not fetch)."""
     try:
-        return RedirectResponse(gmail_service.start_web_flow(None))
+        url = gmail_service.start_web_flow(None)
     except gmail_service.GmailAuthError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
+    resp = RedirectResponse(url, status_code=303)
+    _bind_state_to_browser(resp, url)
+    return resp
+
+
+def _clear_state(response):  # noqa: ANN001
+    response.delete_cookie(STATE_COOKIE, path="/api/auth/google")
+    return response
 
 
 @router.get("/google/callback", response_class=HTMLResponse)
-def google_callback(state: str = "", code: str = "", error: str = ""):
+def google_callback(request: Request, state: str = "", code: str = "", error: str = ""):
     frontend = _frontend_base()
 
     def fail(message: str):
@@ -70,18 +102,22 @@ def google_callback(state: str = "", code: str = "", error: str = ""):
         return HTMLResponse(f"<h3>{escape(message)}</h3>", status_code=400)
 
     if error:
-        return fail(f"Google sign-in was cancelled or failed ({error}).")
+        return _clear_state(fail(f"Google sign-in was cancelled or failed ({error})."))
+    cookie = request.cookies.get(STATE_COOKIE, "")
+    if not state or not hmac.compare_digest(cookie, _state_hash(state)):
+        return _clear_state(fail("This sign-in link was not started in this browser. Please sign in again."))
     try:
         uid = gmail_service.complete_login(state, code)
     except gmail_service.GmailAuthError as exc:
-        return fail(str(exc))
+        return _clear_state(fail(str(exc)))
     token = issue_token(uid)
     if frontend is not None:
         # Everything after '#' is the URL fragment: browsers never send it to servers or in Referer headers.
-        return RedirectResponse(f"{frontend}/#/auth/callback?" + urlencode({"token": token, "user_id": uid}),
-                                status_code=303)
-    return HTMLResponse("<h3>Gmail connected (read-only). You can close this tab and return to MailMind.</h3>"
-                        f"<p>API session token (keep private): <code>{token}</code></p>")
+        return _clear_state(RedirectResponse(
+            f"{frontend}/#/auth/callback?" + urlencode({"token": token, "user_id": uid}), status_code=303))
+    return _clear_state(HTMLResponse(
+        "<h3>Gmail connected (read-only). You can close this tab and return to MailMind.</h3>"
+        f"<p>API session token (keep private): <code>{token}</code></p>"))
 
 
 @router.post("/logout")

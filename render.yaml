@@ -1,0 +1,50 @@
+# Render Blueprint: https://render.com/docs/blueprint-spec
+# Creates a PostgreSQL database and the MailMind web service (API + web UI on one origin).
+# After the first deploy, set the "sync: false" values in the Render dashboard (Environment tab).
+databases:
+  - name: mailmind-db
+    databaseName: mailmind
+    user: mailmind
+    plan: basic-256mb
+
+services:
+  - type: web
+    name: mailmind
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    plan: starter
+    healthCheckPath: /api/ready
+    autoDeploy: true
+    disk:                       # keeps the vector index between deploys (it is rebuilt from the DB if missing)
+      name: mailmind-data
+      mountPath: /data
+      sizeGB: 1
+    envVars:
+      - key: MAILMIND_ENVIRONMENT
+        value: production
+      - key: MAILMIND_DATABASE_URL
+        fromDatabase:
+          name: mailmind-db
+          property: connectionString
+      - key: MAILMIND_SECRET_KEY
+        generateValue: true
+      - key: MAILMIND_TOKEN_ENCRYPTION_KEY   # must be a Fernet key; generate locally (see DEPLOYMENT.md)
+        sync: false
+      - key: MAILMIND_MODE
+        value: live
+      - key: MAILMIND_LLM_PROVIDER         # none = rule-based engines; or openai + MAILMIND_OPENAI_API_KEY
+        value: none
+      - key: MAILMIND_EMBEDDING_BACKEND
+        value: hashing
+      - key: MAILMIND_GOOGLE_CLIENT_SECRETS_JSON
+        sync: false
+      - key: MAILMIND_GOOGLE_REDIRECT_URI  # https://<your-service>.onrender.com/api/auth/google/callback
+        sync: false
+      - key: MAILMIND_UI_BASE_URL          # https://<your-service>.onrender.com
+        sync: false
+      - key: MAILMIND_CORS_ORIGINS         # https://<your-service>.onrender.com
+        sync: false
+      - key: MAILMIND_ALLOWED_EMAILS       # optional: comma-separated Google accounts allowed to sign in
+        sync: false
+      - key: MAILMIND_OPENAI_API_KEY
+        sync: false

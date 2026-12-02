@@ -99,17 +99,52 @@ class MailMindService:
         self.user_id = user_id
 
     # ------------------------------------------------------------- sessions
+    DEMO_EMAIL_DOMAIN = "demo.mailmind.local"
+    MAX_DEMO_USERS = 200
+
     @staticmethod
     def demo_login(load: bool = True) -> int:
+        """Create a private, throwaway demo account for this visitor.
+
+        Every demo login gets its own user loaded from the sample dataset, so one visitor can never log out,
+        modify or delete another visitor's demo. Old demo accounts are cleaned up automatically.
+        """
+        import secrets
+
+        MailMindService.cleanup_demo_users()
         data = email_ingestion.load_demo_dataset()
         with session_scope() as s:
-            u = get_or_create_user(s, data["user"]["email"], data["user"]["name"], mode="demo")
+            email = f"demo-{secrets.token_hex(6)}@{MailMindService.DEMO_EMAIL_DOMAIN}"
+            u = get_or_create_user(s, email, data["user"]["name"], mode="demo")
             uid = u.id
         if load:
             svc = MailMindService(uid)
             if svc.email_count() == 0:
                 svc.synchronize_inbox()
         return uid
+
+    @staticmethod
+    def cleanup_demo_users(max_age: Optional[timedelta] = None) -> int:
+        """Delete demo accounts older than the session lifetime (and the oldest ones beyond MAX_DEMO_USERS)."""
+        from sqlalchemy import select
+
+        from backend.database.models import User, utcnow
+
+        max_age = max_age or timedelta(hours=get_settings().session_ttl_hours + 1)
+        with session_scope() as s:
+            rows = s.execute(select(User.id, User.created_at).where(User.mode == "demo")
+                             .order_by(User.created_at.desc())).all()
+        cutoff = utcnow() - max_age
+        stale = [uid for i, (uid, created) in enumerate(rows)
+                 if created < cutoff or i >= MailMindService.MAX_DEMO_USERS - 1]
+        for uid in stale:
+            try:
+                MailMindService(uid).delete_all_data(delete_account=True)
+            except Exception as exc:  # never block a login on cleanup
+                log.warning("Could not remove old demo user %s: %s", uid, type(exc).__name__)
+        if stale:
+            log.info("Removed %d expired demo accounts", len(stale))
+        return len(stale)
 
     @staticmethod
     def live_login_local() -> int:
@@ -154,11 +189,10 @@ class MailMindService:
     def synchronize_inbox(self, use_llm: bool = True) -> dict:
         from backend.services import gmail_service
 
+        if not self._acquire_sync_lock():
+            return {"ok": False, "error": "Sync already running. Try again in a moment."}
         with session_scope() as s:
-            repo = Repository(s, self.user_id)
-            st = repo.sync_state()
-            st.status, st.error = "running", ""
-            mode = repo.user().mode
+            mode = Repository(s, self.user_id).user().mode
         try:
             with session_scope() as s:
                 repo = Repository(s, self.user_id)
@@ -183,6 +217,28 @@ class MailMindService:
             st = Repository(s, self.user_id).sync_state()
             st.status, st.error = "error", msg
         return {"ok": False, "error": msg}
+
+    SYNC_LOCK_TIMEOUT = timedelta(minutes=15)  # a crashed sync releases its lock after this long
+
+    def _acquire_sync_lock(self) -> bool:
+        """Atomically mark the sync as running. Works across threads, workers and containers because it is a
+        single conditional UPDATE in the database; only one caller can flip the row to 'running'."""
+        from sqlalchemy import or_, update
+
+        from backend.database.models import SyncState, utcnow
+
+        now = utcnow()
+        with session_scope() as s:
+            Repository(s, self.user_id).sync_state()  # make sure the row exists
+            s.flush()
+            res = s.execute(
+                update(SyncState)
+                .where(SyncState.user_id == self.user_id,
+                       or_(SyncState.status != "running", SyncState.started_at.is_(None),
+                           SyncState.started_at < now - self.SYNC_LOCK_TIMEOUT))
+                .values(status="running", error="", started_at=now)
+                .execution_options(synchronize_session=False))
+            return (res.rowcount or 0) == 1
 
     def reprocess(self, use_llm: bool = True) -> dict:
         with session_scope() as s:
@@ -283,7 +339,10 @@ class MailMindService:
             flagged = [e for e in emails if e.effective_security in ("Spam", "Phishing")]
             return {
                 "total_spam": sum(e.effective_security == "Spam" for e in emails),
-                "suspicious": sum(e.risk_level in ("Low", "Medium") and e.effective_security == "Legitimate" for e in emails),
+                # Same definition as dashboard.stats.suspicious: emails flagged as phishing.
+                "suspicious": sum(e.effective_security == "Phishing" for e in emails),
+                # Legitimate emails that still carry some risk indicators (shown as "review with care").
+                "low_risk": sum(e.risk_level in ("Low", "Medium") and e.effective_security == "Legitimate" for e in emails),
                 "phishing": sum(e.effective_security == "Phishing" for e in emails),
                 "promotional": sum(e.effective_security == "Promotional" for e in emails),
                 "threats": [email_dict(e, full=True) for e in sorted(flagged, key=lambda e: e.received_at, reverse=True)],
@@ -490,8 +549,13 @@ class MailMindService:
             return gmail_service.disconnect(Repository(s, self.user_id))
 
     def delete_all_data(self, delete_account: bool = False) -> dict:
+        from backend.rag.vector_store import drop_vector_store
+
         try:
-            get_vector_store(self.user_id).reset()
+            if delete_account:
+                drop_vector_store(self.user_id)
+            else:
+                get_vector_store(self.user_id).reset()
         except Exception as exc:
             log.error("Vector store reset failed: %s", exc)
         with session_scope() as s:

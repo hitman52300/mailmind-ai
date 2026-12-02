@@ -130,10 +130,27 @@ def to_ics(d, email) -> str:
 
     start = d.deadline
     end = start + timedelta(hours=1)
-    def esc(s: str) -> str:
+    def esc(s: str) -> str:  # RFC 5545 3.3.11 TEXT escaping; CR is dropped so it cannot start a new property
+        s = s.replace("\r\n", "\n").replace("\r", "\n")
         return s.replace("\\", "\\\\").replace(",", "\\,").replace(";", "\\;").replace("\n", "\\n")
-    return "\r\n".join([
+
+    lines = [
         "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//MailMind AI//EN", "BEGIN:VEVENT",
         f"UID:mailmind-deadline-{d.id}@mailmind.local", f"DTSTAMP:{fmt(datetime.now(timezone.utc))}",
         f"DTSTART:{fmt(start)}", f"DTEND:{fmt(end)}", f"SUMMARY:{esc(d.title)}",
-        f"DESCRIPTION:{esc(d.description + ' | Source: ' + email.subject)}", "END:VEVENT", "END:VCALENDAR", ""])
+        f"DESCRIPTION:{esc(d.description + ' | Source: ' + email.subject)}", "END:VEVENT", "END:VCALENDAR"]
+    return "\r\n".join(_fold(line) for line in lines) + "\r\n"
+
+
+def _fold(line: str, limit: int = 75) -> str:
+    """RFC 5545 3.1: lines longer than 75 octets are split with CRLF + one space, never inside a UTF-8 character."""
+    out, current, size = [], "", 0
+    for ch in line:
+        n = len(ch.encode("utf-8"))
+        if size + n > limit:
+            out.append(current)
+            current, size = " ", 1
+        current += ch
+        size += n
+    out.append(current)
+    return "\r\n".join(out)

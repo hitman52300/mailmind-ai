@@ -29,6 +29,19 @@ Nothing leaves your machine unless you say so. MailMind never sends email, never
 | UI | Streamlit, 10 pages: Overview, Important Emails, Spam & Security, Urgent Tasks, All Tasks, Deadlines, AI Email Assistant, Email Explorer, Calendar, Settings |
 | API | FastAPI with OpenAPI docs at `/docs` |
 
+## Deploy it for real users
+
+MailMind ships production-ready: Docker image, PostgreSQL with Alembic migrations, strict production config checks,
+redirect-based Google sign-in with login-CSRF protection, JSON logs with request IDs, rate limiting, health/readiness
+probes and CI. See **[documentation/DEPLOYMENT.md](documentation/DEPLOYMENT.md)**.
+
+```bash
+cp .env.example .env          # set MAILMIND_TOKEN_ENCRYPTION_KEY and MAILMIND_SECRET_KEY
+docker compose up --build     # PostgreSQL + MailMind on http://localhost:8000
+```
+
+One-click hosting: `render.yaml` is a Render Blueprint (web service + PostgreSQL).
+
 ## Quick start (Demo Mode)
 
 Requires Python 3.10+ (tested on 3.13).
@@ -69,9 +82,11 @@ The LLM is used for richer summaries, answers and structured extraction. Every L
 
 1. In [Google Cloud Console](https://console.cloud.google.com/), create a project and enable the **Gmail API** (and the **Google Calendar API** if you want calendar sync).
 2. Configure the OAuth consent screen (External, add yourself as a test user).
-3. Create credentials: **OAuth client ID** with type **Desktop app** for the Streamlit local flow, or **Web application** with redirect URI `http://localhost:8000/api/auth/google/callback` for the API flow.
-4. Download the JSON to `data/secrets/client_secret.json`. This folder is git-ignored.
-5. Set `MAILMIND_MODE=live` in `.env`, start the app, and click **Connect Gmail**.
+3. Create credentials: **OAuth client ID**.
+   - **Web application** (hosted, or any browser): add the redirect URIs `http://localhost:8000/api/auth/google/callback` (web UI / API) and `http://localhost:8501/` (Streamlit). In production use your https URLs.
+   - **Desktop app**: only for running Streamlit or the .exe on your own computer. The browser opens on the same machine.
+4. Download the JSON to `data/secrets/client_secret.json` (git-ignored), or paste it into `MAILMIND_GOOGLE_CLIENT_SECRETS_JSON`.
+5. Set `MAILMIND_MODE=live` in `.env`, start the app, and click **Sign in with Google**.
 
 Scopes requested: `gmail.readonly` plus basic profile. `calendar.events` is added only if `MAILMIND_ENABLE_CALENDAR_WRITE=true`. OAuth tokens are encrypted with Fernet (`MAILMIND_TOKEN_ENCRYPTION_KEY`, or an auto-generated key in `data/secrets/token.key`) and are never logged or sent to the frontend. **Settings → Disconnect Gmail** revokes access and deletes the stored tokens, and **Settings → Data management** deletes everything stored for your account.
 
@@ -81,14 +96,17 @@ Scopes requested: `gmail.readonly` plus basic profile. `calendar.events` is adde
 uvicorn backend.main:app --reload --port 8000
 ```
 
-- `POST /api/auth/demo` returns a session token; send it as `X-Session-Token` on later calls.
-- Main routes: `/api/emails`, `/api/emails/important`, `/api/emails/security`, `/api/emails/briefing`, `/api/deadlines`, `/api/deadlines/changes`, `/api/tasks/ranked`, `/api/assistant/ask`, `/api/calendar/{id}/prepare` → `/confirm`, `/api/calendar/{id}/ics`.
-- Full schema at http://localhost:8000/docs.
+- `POST /api/auth/demo` returns a session token for a private demo account; send it as `X-Session-Token` on later calls.
+- The full contract (endpoints, shapes, auth flow, errors) is in [documentation/API_CONTRACT.md](documentation/API_CONTRACT.md). Interactive schema at http://localhost:8000/docs.
+- If `frontend-web/dist/index.html` exists, the API also serves the web UI at http://localhost:8000/.
 
 ## Tests and evaluation
 
 ```bash
-python -m pytest -q                    # 75 tests: ingestion, classification, deadlines, RAG, agent, security
+pip install -r requirements-dev.txt
+ruff check .                           # lint
+python -m pytest -q                    # 122 tests: pipeline, RAG, agent, security, production hardening, QA regressions
+MAILMIND_TEST_DATABASE_URL=postgresql://user@localhost/mailmind_test python -m pytest -q   # same suite on PostgreSQL
 python scripts/run_evaluation.py       # regenerates documentation/evaluation_report.md + data/evaluation/results.json
 python scripts/run_evaluation.py --use-llm   # same, with the configured LLM enabled
 ```
@@ -142,6 +160,8 @@ documentation/          architecture, evaluation report, project report, present
 
 ## Documentation
 
+- [Deployment guide](documentation/DEPLOYMENT.md)
+- [API contract](documentation/API_CONTRACT.md)
 - [Architecture, data flow and UML](documentation/architecture.md)
 - [Evaluation report](documentation/evaluation_report.md) (generated)
 - [Project report](documentation/project_report.md)

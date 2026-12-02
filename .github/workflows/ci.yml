@@ -1,0 +1,103 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint-and-test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+          cache-dependency-path: |
+            requirements.txt
+            requirements-dev.txt
+      - name: Install dependencies
+        run: pip install -r requirements-dev.txt
+      - name: Lint (ruff)
+        run: ruff check .
+      - name: Tests (SQLite)
+        run: pytest -q --cov=backend --cov-report=term-missing:skip-covered
+      - name: Migrations match the models
+        env:
+          MAILMIND_DATABASE_URL: sqlite:///${{ runner.temp }}/ci.db
+          MAILMIND_LOG_TO_FILE: "false"
+        run: |
+          alembic upgrade head
+          alembic check
+
+  postgres:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: mailmind
+          POSTGRES_PASSWORD: mailmind
+          POSTGRES_DB: mailmind
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U mailmind" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      MAILMIND_DATABASE_URL: postgresql://mailmind:mailmind@localhost:5432/mailmind
+      MAILMIND_LOG_TO_FILE: "false"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements-dev.txt
+      - run: pip install -r requirements-dev.txt
+      - name: Migrate PostgreSQL and verify schema
+        run: |
+          alembic upgrade head
+          alembic check
+      - name: Full test suite on PostgreSQL
+        env:
+          MAILMIND_TEST_DATABASE_URL: postgresql://mailmind:mailmind@localhost:5432/mailmind
+        run: pytest -q
+
+  docker:
+    runs-on: ubuntu-latest
+    needs: lint-and-test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - name: Build image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          load: true
+          tags: mailmind:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Smoke test container
+        run: |
+          docker run -d --name mm -p 8000:8000 \
+            -e MAILMIND_ENVIRONMENT=development -e MAILMIND_LLM_PROVIDER=none -e MAILMIND_EMBEDDING_BACKEND=hashing \
+            mailmind:ci
+          for i in $(seq 1 30); do curl -fsS localhost:8000/api/ready && break; sleep 2; done
+          curl -fsS -X POST localhost:8000/api/auth/demo | grep -q session_token
+          docker logs mm | tail -20
+      - name: Production config refuses unsafe defaults
+        run: |
+          if docker run --rm -e MAILMIND_ENVIRONMENT=production mailmind:ci python -c \
+            "from config import get_settings; get_settings().validate_for_production()"; then
+            echo "expected production validation to fail without secrets"; exit 1; fi

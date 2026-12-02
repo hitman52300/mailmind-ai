@@ -5,7 +5,7 @@ from datetime import datetime
 from typing import Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from backend.api.deps import current_service
 from backend.services.app_service import MailMindService
@@ -49,7 +49,14 @@ def ranked(svc: MailMindService = Depends(current_service)) -> dict:
 
 class TaskUpdate(BaseModel):
     status: Optional[Literal["Pending", "Completed", "Dismissed"]] = None
-    title: Optional[str] = Field(default=None, max_length=300)
+    title: Optional[str] = Field(default=None, min_length=1, max_length=300)
+
+    @field_validator("title")
+    @classmethod
+    def _title_not_blank(cls, v: Optional[str]) -> Optional[str]:
+        if v is not None and not v.strip():
+            raise ValueError("title must not be blank")
+        return v.strip() if v is not None else v
     deadline: Optional[datetime] = None
 
 

@@ -86,7 +86,7 @@ def test_no_secrets_in_status(demo_user):
 
 def test_ui_escapes_email_html():
     from frontend.components import esc
-    assert esc("<script>alert(1)</script>") == "&lt;script&gt;alert(1)&lt;/script&gt;"
+    assert esc("<script>alert(1)</script>") == "&lt;script&gt;alert&#40;1&#41;&lt;/script&gt;"
 
 
 def test_gmail_scope_is_readonly_by_default():

@@ -39,7 +39,7 @@ class Plan(BaseModel):
 
 
 class SuggestedAction(BaseModel):
-    type: str  # add_to_calendar | open_email | complete_task | draft_reply
+    type: str  # add_to_calendar | open_email | complete_task | update_task | draft_reply
     label: str
     payload: dict[str, Any] = Field(default_factory=dict)
 

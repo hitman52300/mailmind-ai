@@ -32,15 +32,32 @@ def _summary(data: Any) -> str:
     return str(data)[:300]
 
 
-def _best_match(question: str, items: list[dict], key: str) -> Any:
-    q = set(norm_tokens(question)) - {"calendar", "add", "mark", "done", "completed", "task", "deadline", "my", "google"}
-    best, best_score = None, 0.0
+_MATCH_STOPWORDS = {"calendar", "add", "mark", "done", "completed", "complete", "finished", "dismiss", "task",
+                    "deadline", "my", "google", "set", "as", "the", "to", "put", "save"}
+
+
+def _best_match(question: str, items: list[dict], key: str, threshold: float = 0.3, margin: float = 0.0) -> Any:
+    """Pick the item whose title/subject/evidence best covers the question's words.
+
+    ``threshold`` is the minimum share of question words that must match; ``margin`` is how far the winner
+    must be ahead of the runner-up. Side-effecting tools use strict values so a single shared word
+    (e.g. "fee") never selects an unrelated item.
+    """
+    q = set(norm_tokens(question)) - _MATCH_STOPWORDS
+    if not q:
+        return None
+    scored = []
     for it in items:
         text = " ".join(str(it.get(k, "")) for k in ("title", "source_subject", "evidence"))
-        score = len(q & set(norm_tokens(text))) / (len(q) or 1)
-        if score > best_score:
-            best, best_score = it.get(key), score
-    return best if best_score >= 0.3 else None
+        scored.append((len(q & set(norm_tokens(text))) / len(q), it.get(key)))
+    if not scored:
+        return None
+    scored.sort(key=lambda x: x[0], reverse=True)
+    best_score, best = scored[0]
+    runner_up = scored[1][0] if len(scored) > 1 else 0.0
+    if best_score < threshold or best_score - runner_up < margin:
+        return None
+    return best
 
 
 def resolve_refs(call: ToolCall, results: list[ToolResult], question: str) -> dict:
@@ -54,7 +71,7 @@ def resolve_refs(call: ToolCall, results: list[ToolResult], question: str) -> di
             args[k] = _best_match(question, dls, "id")
         elif v == "$best_task":
             tasks = next((r.data["tasks"] for r in reversed(results) if r.ok and r.tool == "get_pending_actions"), [])
-            args[k] = _best_match(question, tasks, "id")
+            args[k] = _best_match(question, tasks, "id", threshold=0.6, margin=0.15)
     if isinstance(args.get("filters"), dict):
         args["filters"] = {k: v for k, v in args["filters"].items() if v is not None}
     return args

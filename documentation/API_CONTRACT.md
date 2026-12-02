@@ -36,12 +36,16 @@ Show "Try the demo" only if `demo_enabled`, and "Sign in with Google" only if `g
 
 ### 1b. Demo login (public)
 
-`POST /api/auth/demo` → `{"session_token": "...", "user_id": 1, "mode": "demo"}`
-First call can take a few seconds (it analyses 47 sample emails). `403` if demo is disabled.
+`POST /api/auth/demo` → `{"session_token": "...", "user_id": 17, "mode": "demo"}`
+Every call creates a **private throwaway demo account** for that visitor (about 1 s: it analyses 47 sample emails),
+so visitors never see or affect each other. Demo accounts are deleted automatically after the session lifetime.
+`403` if demo is disabled.
 
 ### 1c. Google sign-in (public, browser redirect)
 
-1. Send the browser (full page navigation, not fetch) to `GET {API}/api/auth/google/start`.
+1. Send the browser (full page navigation, not fetch) to `GET {API}/api/auth/google/start`. It sets a short-lived
+   HttpOnly cookie that binds the sign-in to this browser (login-CSRF protection), so the callback must come back
+   to the same browser.
 2. Google shows consent, then redirects to the API callback `/api/auth/google/callback`.
 3. The API redirects (303) the browser to **`{FRONTEND}/#/auth/callback?token=<session_token>&user_id=<id>`**
    or, on failure, **`{FRONTEND}/#/auth/callback?error=<url-encoded message>`**.
@@ -145,7 +149,7 @@ when `security` is `Phishing` or `Suspicious`.
 | GET | `/api/emails` | `search`, `category` (repeatable), `priority` (repeatable), `sender`, `date_from`, `date_to`, `limit` (1–1000, default 200), `offset` (≥0, default 0) | `EmailSummary[]`, newest first. Page by increasing `offset` until fewer than `limit` items come back |
 | GET | `/api/emails/dashboard` | – | `{"now", "stats": {total_processed, important, critical, spam, suspicious, promotional, pending_tasks, overdue_tasks, upcoming_deadlines, unanswered, failed}, "critical_notices": EmailSummary[], "upcoming": Deadline[], ...}` |
 | GET | `/api/emails/important` | – | `EmailSummary[]` |
-| GET | `/api/emails/security` | – | `{"total_spam", "suspicious", "phishing", "promotional", "threats": EmailDetail[], ...}` |
+| GET | `/api/emails/security` | – | `{"total_spam", "suspicious", "phishing", "low_risk", "promotional", "threats": EmailDetail[], ...}`. `suspicious` = phishing count (same as `dashboard.stats.suspicious`); `low_risk` = legitimate emails with some risk indicators |
 | GET | `/api/emails/unanswered` | – | `EmailSummary[]` that need a reply |
 | GET | `/api/emails/senders` | – | `string[]` (for a sender filter) |
 | GET | `/api/emails/briefing` | `kind` = `morning | evening | weekly` | `{kind, generated_at, period, inbox_summary{...}, top_priorities: RankedItem[], upcoming_deadlines[], important_updates: string[], security_alerts[], new_important_emails[], unread_important[]}` |
@@ -177,6 +181,11 @@ College Notices, Personal, Promotional, Spam or Unimportant.
 | GET | `/api/assistant/history` | `session_id` | `[{role: "user"|"assistant", content, metadata}]` |
 | GET | `/api/assistant/search` | `q` (1–500) | `[{email_id, subject, score, sources, text}]` |
 | GET | `/api/assistant/logs` | – | agent tool-call log (debug view) |
+
+`actions[]` may contain buttons for the UI: `add_to_calendar` `{deadline_id}`, `draft_reply` `{email_id}`,
+`complete_task` `{task_id}`, and `update_task` `{task_id, status}`. The assistant **never changes a task itself**:
+"mark X as done" returns an `update_task` action; call `PATCH /api/tasks/{task_id}` with that status only when
+the user clicks it.
 
 Use one `session_id` per chat thread so follow-up questions ("and the one after that?") keep context.
 `ask` may take several seconds when an LLM is configured; show a typing indicator.
@@ -210,8 +219,11 @@ Always show the prepared preview and require a click before calling `confirm`.
 
 - Errors are `{"detail": "human readable message"}`. Validation errors (`422`) use FastAPI's
   `{"detail": [{"loc": [...], "msg": "...", "type": "..."}]}` shape.
+- Date query params accept `YYYY-MM-DD` or ISO datetimes with or without an offset; values without an offset are
+  read in the user's timezone. `date_from > date_to` returns `422`.
+- `search` and `sender` match literally (`%` and `_` are not wildcards).
 - `401` invalid/expired token · `403` feature disabled · `404` not found · `429` rate limited
-  (default 120 requests/min per IP, `Retry-After` header) · `500` `{"detail": "...", "request_id": "..."}`.
+  (default 120 requests/min per signed-in user, per IP when anonymous; `Retry-After` header) · `500` `{"detail": "...", "request_id": "..."}`.
 - Every response has an `X-Request-ID` header. Show it in error toasts so bug reports can be matched to server logs.
   You may send your own `X-Request-ID` (letters, digits, `-`, `_`, ≤64 chars).
 - CORS: the API allows the origins in `MAILMIND_CORS_ORIGINS` (default includes `http://localhost:5173`,
@@ -233,7 +245,11 @@ Added in v1.1 (nothing removed or renamed): `GET /api/auth/config`, `POST /api/a
 `DELETE /api/auth/account?keep_account=true`, `GET /api/emails/senders`, `PATCH /api/emails/{id}`,
 `offset` on `GET /api/emails`, `GET /api/assistant/history`, `GET /api/calendar`, `GET|PATCH /api/settings`,
 `GET /api/ready`, `X-Request-ID` header, `request_id` in 500 bodies, Google callback redirect to the web UI.
-Fixed: `POST /api/auth/demo` returned 500 when `MAILMIND_SECRET_KEY` was empty.
+Fixed: `POST /api/auth/demo` returned 500 when `MAILMIND_SECRET_KEY` was empty; naive dates returned 500;
+concurrent syncs returned 500 (a second sync now returns `{"ok": false, "error": "Sync already running..."}`).
+Behaviour changes: demo logins are private accounts; `security.suspicious` now matches the dashboard and the old
+value moved to `low_risk`; the assistant proposes task changes (`update_task` action) instead of applying them;
+`PATCH /api/tasks/{id}` rejects a blank `title` with `422`.
 
 ## 7. Stability promise
 

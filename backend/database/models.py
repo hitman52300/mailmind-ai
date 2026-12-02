@@ -6,6 +6,7 @@ as UTC and returned timezone-aware.
 """
 from __future__ import annotations
 
+import secrets
 from datetime import datetime, timezone
 from typing import Any, Optional
 
@@ -50,6 +51,9 @@ class User(Base):
     mode: Mapped[str] = mapped_column(String(10), default="demo")
     # Bumped on "log out everywhere"; session tokens carrying an older value are rejected.
     session_epoch: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    # Random per-account value carried in session tokens. A token for a deleted account can never match a
+    # new account, even if the database hands out the same numeric id again (SQLite reuses rowids).
+    session_salt: Mapped[str] = mapped_column(String(32), default=lambda: secrets.token_hex(8), server_default="")
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
 
 
@@ -271,6 +275,7 @@ class SyncState(Base):
     last_history_id: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
     last_sync_at: Mapped[Optional[datetime]] = mapped_column(UTCDateTime, nullable=True)
     status: Mapped[str] = mapped_column(String(20), default="never")  # never|running|ok|error
+    started_at: Mapped[Optional[datetime]] = mapped_column(UTCDateTime, nullable=True)  # sync lock timestamp
     error: Mapped[str] = mapped_column(Text, default="")
     emails_fetched: Mapped[int] = mapped_column(Integer, default=0)
     emails_skipped: Mapped[int] = mapped_column(Integer, default=0)

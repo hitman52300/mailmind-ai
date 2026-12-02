@@ -128,5 +128,16 @@ def get_vector_store(user_id: int):
     return _stores[key]
 
 
+def drop_vector_store(user_id: int) -> None:
+    """Delete a user's vector collection entirely (account deletion)."""
+    for key in [k for k in _stores if k[0] == user_id]:
+        _stores.pop(key)
+    try:
+        store = ChromaVectorStore(user_id, get_embedder())  # opens (or creates) the user's collection
+        store.client.delete_collection(store.col.name)
+    except Exception as exc:  # chroma unavailable: nothing persistent to delete
+        log.debug("No persistent vector collection removed for user %s: %s", user_id, type(exc).__name__)
+
+
 def reset_vector_stores() -> None:
     _stores.clear()

@@ -35,6 +35,9 @@ def _show_response(svc, r: dict, idx: int) -> None:
         if a["type"] == "complete_task" and st.button(a["label"], key=f"act-{idx}-{j}"):
             svc.update_task(a["payload"]["task_id"], status="Completed")
             st.success("Task marked completed.")
+        if a["type"] == "update_task" and st.button(a["label"], key=f"act-{idx}-{j}"):
+            svc.update_task(a["payload"]["task_id"], status=a["payload"]["status"])
+            st.success(f"Task marked {a['payload']['status'].lower()}.")
 
 
 def _draft_panel(svc) -> None:

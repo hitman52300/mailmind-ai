@@ -91,16 +91,68 @@ def test_malformed_tokens_are_401_not_500(client, bad):
     assert client.get("/api/auth/status", headers={"X-Session-Token": bad}).status_code == 401
 
 
-def test_logout_revokes_all_tokens(client, demo_user):
-    t1 = client.post("/api/auth/demo").json()["session_token"]
-    t2 = client.post("/api/auth/demo").json()["session_token"]
+def test_logout_revokes_all_tokens_of_that_user_only(client):
+    from backend.api.deps import issue_token
+    from backend.database.connection import session_scope
+    from backend.database.repository import get_or_create_user
+    with session_scope() as s:
+        uid = get_or_create_user(s, "logout-test@example.com", "L", mode="live").id
+    t1, t2 = issue_token(uid), issue_token(uid)
+    other = client.post("/api/auth/demo").json()["session_token"]
     assert client.get("/api/auth/status", headers={"X-Session-Token": t1}).status_code == 200
     assert client.post("/api/auth/logout", headers={"X-Session-Token": t1}).json() == {"logged_out": True}
     for t in (t1, t2):
         r = client.get("/api/auth/status", headers={"X-Session-Token": t})
         assert r.status_code == 401 and "revoked" in r.json()["detail"]
-    t3 = client.post("/api/auth/demo").json()["session_token"]
-    assert client.get("/api/auth/status", headers={"X-Session-Token": t3}).status_code == 200
+    assert client.get("/api/auth/status", headers={"X-Session-Token": other}).status_code == 200
+    assert client.get("/api/auth/status", headers={"X-Session-Token": issue_token(uid)}).status_code == 200
+
+
+def test_each_demo_login_is_a_private_account(client):
+    a = client.post("/api/auth/demo").json()
+    b = client.post("/api/auth/demo").json()
+    assert a["user_id"] != b["user_id"]
+    ha, hb = {"X-Session-Token": a["session_token"]}, {"X-Session-Token": b["session_token"]}
+    assert client.delete("/api/auth/account?confirm=true", headers=ha).status_code == 200
+    assert client.get("/api/auth/status", headers=ha).status_code == 401
+    assert client.get("/api/emails/dashboard", headers=hb).json()["stats"]["total_processed"] == 47
+
+
+def test_expired_demo_accounts_are_cleaned_up(client):
+    from datetime import timedelta
+    from backend.services.app_service import MailMindService
+    from backend.database.connection import session_scope
+    from backend.database.models import User
+    uid = client.post("/api/auth/demo").json()["user_id"]
+    with session_scope() as s:  # pretend this visitor came by two days ago
+        s.get(User, uid).created_at = datetime.now(timezone.utc) - timedelta(days=2)
+    assert MailMindService.cleanup_demo_users() >= 1
+    with session_scope() as s:
+        assert s.get(User, uid) is None
+
+
+def test_ics_escapes_cr_and_folds_long_lines():
+    from types import SimpleNamespace
+    from backend.services.calendar_service import to_ics
+    d = SimpleNamespace(id=1, deadline=datetime(2026, 12, 1, 10, tzinfo=timezone.utc),
+                        title="Notice\rX-INJECT:1 " + "Very long examination notice title " * 5, description="d")
+    ics = to_ics(d, SimpleNamespace(subject="s"))
+    assert "\r\nX-INJECT" not in ics
+    assert all(len(line.encode()) <= 75 for line in ics.split("\r\n"))
+    unfolded = ics.replace("\r\n ", "")
+    assert "Very long examination notice title " * 5 in unfolded.replace("\\n", "")
+
+
+def test_assistant_asks_before_changing_a_task(client):
+    h = {"X-Session-Token": client.post("/api/auth/demo").json()["session_token"]}
+    task = next(t for t in client.get("/api/tasks?status=Pending", headers=h).json() if len(t["title"].split()) >= 3)
+    r = client.post("/api/assistant/ask", headers=h, json={"question": f"mark {task['title']} as done"}).json()
+    assert client.get("/api/tasks", headers=h).json()  # nothing crashed
+    still = next(t for t in client.get("/api/tasks", headers=h).json() if t["id"] == task["id"])
+    assert still["status"] == "Pending"
+    acts = [a for a in r.get("actions", []) if a["type"] == "update_task"]
+    if acts:  # confident match: a confirm button is offered, not an automatic change
+        assert acts[0]["payload"] == {"task_id": task["id"], "status": "Completed"}
 
 
 def test_new_endpoints(client):
@@ -188,11 +240,55 @@ def test_callback_redirects_to_frontend(client, monkeypatch):
     from config import get_settings
     from backend.services import gmail_service
     monkeypatch.setattr(get_settings(), "frontend_url", "https://ui.example.com")
+    from backend.api.auth import STATE_COOKIE, _state_hash
     monkeypatch.setattr(gmail_service, "complete_login", lambda state, code: 1)
+    client.cookies.set(STATE_COOKIE, _state_hash("s"), path="/api/auth/google")
     r = client.get("/api/auth/google/callback?state=s&code=c", follow_redirects=False)
+    client.cookies.clear()
     assert r.status_code == 303 and r.headers["location"].startswith("https://ui.example.com/#/auth/callback?token=")
     r = client.get("/api/auth/google/callback?state=s&error=access_denied", follow_redirects=False)
     assert "#/auth/callback?error=" in r.headers["location"]
+
+
+def test_callback_rejects_state_from_another_browser(client, monkeypatch):
+    """Login CSRF: a callback link started in the attacker's browser must not work in the victim's."""
+    from config import get_settings
+    from backend.api.auth import STATE_COOKIE, _state_hash
+    from backend.services import gmail_service
+    called = []
+    monkeypatch.setattr(get_settings(), "frontend_url", "https://ui.example.com")
+    monkeypatch.setattr(gmail_service, "complete_login", lambda state, code: called.append(1) or 1)
+    client.cookies.clear()
+    r = client.get("/api/auth/google/callback?state=attacker&code=c", follow_redirects=False)
+    assert "error=" in r.headers["location"] and not called
+    client.cookies.set(STATE_COOKIE, _state_hash("other"), path="/api/auth/google")
+    r = client.get("/api/auth/google/callback?state=attacker&code=c", follow_redirects=False)
+    client.cookies.clear()
+    assert "error=" in r.headers["location"] and not called
+
+
+def test_start_sets_httponly_state_cookie(client, monkeypatch):
+    from backend.services import gmail_service
+    monkeypatch.setattr(gmail_service, "start_web_flow",
+                        lambda uid, redirect_uri=None: "https://accounts.google.com/o/oauth2/auth?state=abc&x=1")
+    r = client.get("/api/auth/google/start", follow_redirects=False)
+    assert r.status_code == 303
+    cookie = r.headers["set-cookie"]
+    assert "mm_oauth_state=" in cookie and "HttpOnly" in cookie and "samesite=lax" in cookie.lower()
+    client.cookies.clear()
+
+
+def test_rate_limit_is_per_user_not_per_proxy_ip(monkeypatch):
+    from config import get_settings
+    from backend import main
+    monkeypatch.setattr(get_settings(), "rate_limit_per_minute", 3)
+    app = main.create_app()
+    with TestClient(app) as c:
+        a = c.post("/api/auth/demo").json()["session_token"]
+        b = c.post("/api/auth/demo").json()["session_token"]
+        codes_a = [c.get("/api/auth/status", headers={"X-Session-Token": a}).status_code for _ in range(4)]
+        assert codes_a[-1] == 429
+        assert c.get("/api/auth/status", headers={"X-Session-Token": b}).status_code == 200
 
 
 # ------------------------------------------------------------------ logging

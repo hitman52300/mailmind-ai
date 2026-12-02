@@ -356,13 +356,13 @@ def draft_email_reply(ctx: ToolContext, a: DraftArgs) -> dict:
 
 
 def update_task_status(ctx: ToolContext, a: TaskStatusArgs) -> dict:
+    """Propose a status change. Nothing is changed here: like calendar events, the user confirms the change in
+    the UI (which then calls PATCH /api/tasks/{id}), so a misread request can never silently alter a task."""
     t = ctx.repo.get_task(a.task_id)
     if t is None:
         raise ValueError("Task not found")
-    t.status = a.status
-    if a.status == "Completed":
-        t.completed_evidence = t.completed_evidence or f"Marked completed via assistant on {clock.fmt(clock.now())}"
-    return {"task_id": t.id, "title": t.title, "status": t.status}
+    return {"task_id": t.id, "title": t.title, "current_status": t.status, "proposed_status": a.status,
+            "confirmation_required": True}
 
 
 @dataclass
@@ -398,5 +398,6 @@ TOOLS: dict[str, Tool] = {t.name: t for t in [
     Tool("get_next_best_actions", "Do now / today / this week / can wait / needs clarification", NoArgs, get_next_best_actions),
     Tool("detect_unanswered_emails", "Important emails waiting for your reply", NoArgs, detect_unanswered_emails),
     Tool("draft_email_reply", "Draft (never send) a reply to an email", DraftArgs, draft_email_reply),
-    Tool("update_task_status", "Mark a task Pending/Completed/Dismissed", TaskStatusArgs, update_task_status, side_effect=True),
+    Tool("update_task_status", "Propose marking a task Pending/Completed/Dismissed (user confirms)", TaskStatusArgs,
+         update_task_status),
 ]}
