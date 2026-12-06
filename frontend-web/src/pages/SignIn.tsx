@@ -34,7 +34,10 @@ export function SignIn({ onToken, reason }: { onToken: (t: string) => void; reas
         <p className="signin-mark" aria-hidden="true">
           M
         </p>
-        <h1>MailMind</h1>
+        <p className="signin-eyebrow">Inbox intelligence</p>
+        <h1>
+          Mail<em>Mind</em>
+        </h1>
         <p className="signin-lede">Reads your college inbox, pulls out the deadlines and tasks, and tells you what to do next.</p>
 
         {reason && <p className="callout callout-warn">{reason}</p>}
