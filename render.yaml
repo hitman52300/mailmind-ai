@@ -3,8 +3,6 @@
 # After the first deploy, set the "sync: false" values in the Render dashboard (Environment tab).
 databases:
   - name: mailmind-db
-    databaseName: mailmind
-    user: mailmind
     region: singapore
     plan: free                  # free PostgreSQL expires after 30 days; upgrade to basic-256mb to keep data
 
