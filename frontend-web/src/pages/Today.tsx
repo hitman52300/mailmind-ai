@@ -1,10 +1,12 @@
 import { Link } from 'react-router-dom'
-import { api } from '../api/client'
+import { api, ApiError } from '../api/client'
 import type { Dashboard, DeadlineChange, EmailSummary } from '../api/types'
 import { PriorityMark, SectionHead } from '../components/Bits'
 import { NextActionList } from '../components/NextActions'
 import { Async, Empty } from '../components/States'
+import { useNotify } from '../components/Notice'
 import { useApp } from '../lib/app'
+import { connectGmail } from '../lib/gmail'
 import { dayKey, longServerDate, plural, senderName, timeOf } from '../lib/format'
 import { useResource } from '../lib/useResource'
 
@@ -21,6 +23,13 @@ export function Today() {
         <p className="kicker">{status ? longServerDate(status.now) : ''}</p>
         <h1>Good {greeting(status?.now)}{firstName ? `, ${firstName}` : ''}.</h1>
       </header>
+
+      {status && status.mode !== 'demo' && !status.gmail_connected && <ConnectGmailPrompt available={status.oauth_configured} />}
+      {status?.gmail_connected && status.sync.status === 'running' && status.sync.last_sync === 'never' && (
+        <p className="callout" role="status">
+          Reading your Gmail for the first time. This can take a minute; use Sync to refresh.
+        </p>
+      )}
 
       <Async res={dash} rows={6}>
         {(d) => (
@@ -188,4 +197,30 @@ function groupByDay<T extends { deadline: string | null }>(items: T[], tz?: stri
     map.set(k, [...(map.get(k) ?? []), it])
   }
   return [...map.entries()]
+}
+
+function ConnectGmailPrompt({ available }: { available: boolean }) {
+  const notify = useNotify()
+  async function connect() {
+    try {
+      await connectGmail()
+    } catch (e) {
+      notify((e as ApiError).message, 'error')
+    }
+  }
+  return (
+    <div className="callout" role="status">
+      <p className="callout-title">Connect your Gmail to get started</p>
+      <p>MailMind reads your inbox (read-only) to find deadlines, tasks and anything suspicious. It never sends, deletes or archives mail.</p>
+      {available ? (
+        <div className="button-row">
+          <button type="button" className="btn btn-primary" onClick={connect}>
+            Connect Gmail
+          </button>
+        </div>
+      ) : (
+        <p className="fine">Gmail connection is not set up on this server yet.</p>
+      )}
+    </div>
+  )
 }

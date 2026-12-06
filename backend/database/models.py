@@ -54,6 +54,10 @@ class User(Base):
     # Random per-account value carried in session tokens. A token for a deleted account can never match a
     # new account, even if the database hands out the same numeric id again (SQLite reuses rowids).
     session_salt: Mapped[str] = mapped_column(String(32), default=lambda: secrets.token_hex(8), server_default="")
+    # Supabase Auth user id (UUID) when the account signs in with Supabase; None for Google-only/demo accounts.
+    supabase_user_id: Mapped[Optional[str]] = mapped_column(String(64), unique=True, nullable=True)
+    # The Gmail address whose mail this account reads (can differ from the login email).
+    gmail_address: Mapped[Optional[str]] = mapped_column(String(320), nullable=True)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
 
 

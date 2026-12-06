@@ -44,6 +44,10 @@ services:
         sync: false
       - key: MAILMIND_CORS_ORIGINS         # https://<your-service>.onrender.com
         sync: false
+      - key: MAILMIND_SUPABASE_URL          # https://<project-ref>.supabase.co  (email + password accounts)
+        sync: false
+      - key: MAILMIND_SUPABASE_PUBLISHABLE_KEY  # the project's publishable (anon) key; public by design
+        sync: false
       - key: MAILMIND_SUPPORT_EMAIL         # shown on /privacy and /terms; same as the OAuth consent screen
         sync: false
       - key: MAILMIND_LEGAL_OPERATOR_NAME   # your name or company, shown on /privacy and /terms

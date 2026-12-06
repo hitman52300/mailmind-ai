@@ -161,17 +161,37 @@ def complete_login(state: str, code: str) -> int:
     from backend.database.connection import session_scope
     from backend.database.repository import get_or_create_user
 
-    _, creds = finish_web_flow(state, code)
+    from backend.database.models import User
+
+    linking_uid, creds = finish_web_flow(state, code)
     email, name = connected_email(creds)
     if not email:
         raise GmailAuthError("Google did not share the account email address.")
+    email = email.lower()
     if not email_allowed(email):
         log.warning("Sign-in refused for an account that is not on the allow-list")
         raise GmailAuthError("This Google account is not allowed to use this MailMind deployment.")
+    switched = False
     with session_scope() as sess:
-        user = get_or_create_user(sess, email, name, mode="live")
+        user = sess.get(User, linking_uid) if linking_uid else None
+        if linking_uid and user is None:
+            raise GmailAuthError("Your MailMind account no longer exists. Please sign in again.")
+        if user is None:  # Google sign-in without an account: the Gmail address is the account
+            user = get_or_create_user(sess, email, name, mode="live")
+        elif user.gmail_address and user.gmail_address != email:
+            # A different Gmail inbox: forget the previous inbox's mail so the two are never mixed.
+            Repository(sess, user.id).delete_all_user_data(delete_account=False)
+            switched = True
+        user.mode = "live"
+        user.gmail_address = email
         save_credentials(Repository(sess, user.id), creds)
         uid = user.id
+    if switched:
+        try:
+            from backend.rag.vector_store import get_vector_store
+            get_vector_store(uid).reset()
+        except Exception as exc:  # the index is rebuilt from the database on the next search anyway
+            log.warning("Vector store reset after switching Gmail failed: %s", type(exc).__name__)
     log.info("User %s connected Gmail", uid)
     return uid
 

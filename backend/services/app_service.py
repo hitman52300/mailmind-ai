@@ -175,6 +175,9 @@ class MailMindService:
             return {
                 "user": {"id": u.id, "email": u.email, "name": u.name, "mode": u.mode},
                 "mode": u.mode, "gmail_connected": tok is not None, "gmail_scopes": tok.scopes if tok else [],
+                "gmail_address": (u.gmail_address or (u.email if tok is not None and not u.supabase_user_id else None))
+                if tok is not None else None,
+                "login_method": "demo" if u.mode == "demo" else ("email" if u.supabase_user_id else "google"),
                 "oauth_configured": gmail_service.oauth_configured(),
                 "calendar_write_enabled": get_settings().enable_calendar_write,
                 "calendar_available": calendar_service.calendar_available(repo),

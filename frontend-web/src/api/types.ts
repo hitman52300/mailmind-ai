@@ -177,6 +177,9 @@ export interface Status {
   user: { id: number; email: string; name: string; mode: string }
   mode: 'demo' | 'live' | string
   gmail_connected: boolean
+  /** The Gmail inbox MailMind reads, when connected (can differ from the login email). */
+  gmail_address?: string | null
+  login_method?: 'demo' | 'email' | 'google'
   gmail_scopes: string[]
   oauth_configured: boolean
   calendar_write_enabled: boolean

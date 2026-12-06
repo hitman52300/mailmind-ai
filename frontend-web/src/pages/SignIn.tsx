@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { api, apiUrl, ApiError } from '../api/client'
+import { EmailAuth } from '../components/EmailAuth'
 import { Loading } from '../components/States'
 import { useResource } from '../lib/useResource'
 
@@ -7,6 +8,7 @@ interface AuthConfig {
   app_name: string
   demo_enabled: boolean
   google_configured: boolean
+  email_login_enabled?: boolean
   google_login_url: string
 }
 
@@ -48,17 +50,23 @@ export function SignIn({ onToken, reason }: { onToken: (t: string) => void; reas
           <Loading rows={2} label="Connecting" />
         ) : (
           <div className="signin-actions">
+            {c?.email_login_enabled && (
+              <>
+                <EmailAuth onToken={onToken} />
+                <p className="fine">or</p>
+              </>
+            )}
             {c?.google_configured && (
-              <a className="btn btn-primary btn-block" href={apiUrl(c.google_login_url || '/api/auth/google/start')}>
+              <a className={`btn btn-block ${c.email_login_enabled ? '' : 'btn-primary'}`} href={apiUrl(c.google_login_url || '/api/auth/google/start')}>
                 Sign in with Google
               </a>
             )}
             {(c?.demo_enabled ?? true) && (
-              <button type="button" className={`btn btn-block ${c?.google_configured ? '' : 'btn-primary'}`} onClick={demo} disabled={busy}>
+              <button type="button" className={`btn btn-block ${c?.google_configured || c?.email_login_enabled ? '' : 'btn-primary'}`} onClick={demo} disabled={busy}>
                 {busy ? 'Reading the demo inbox…' : 'Try it with a demo inbox'}
               </button>
             )}
-            {c && !c.google_configured && !c.demo_enabled && <p className="fine">Sign-in is not configured on this server yet.</p>}
+            {c && !c.google_configured && !c.email_login_enabled && !c.demo_enabled && <p className="fine">Sign-in is not configured on this server yet.</p>}
             {busy && <p className="fine">The first visit takes a few seconds while 47 sample emails are analysed.</p>}
           </div>
         )}

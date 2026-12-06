@@ -6,6 +6,7 @@ import { Dialog } from '../components/Dialog'
 import { useNotify } from '../components/Notice'
 import { Async } from '../components/States'
 import { useApp } from '../lib/app'
+import { connectGmail } from '../lib/gmail'
 import { useResource } from '../lib/useResource'
 
 interface Prefs {
@@ -41,6 +42,14 @@ export function Settings() {
     }
   }
 
+  async function connect() {
+    try {
+      await connectGmail()
+    } catch (e) {
+      notify((e as ApiError).message, 'error')
+    }
+  }
+
   if (!status) return null
   return (
     <div className="page page-narrow">
@@ -56,7 +65,7 @@ export function Settings() {
           <dt>Mode</dt>
           <dd>{status.mode === 'demo' ? 'Demo inbox (sample data)' : 'Your Gmail'}</dd>
           <dt>Gmail</dt>
-          <dd>{status.gmail_connected ? 'Connected, read-only' : 'Not connected'}</dd>
+          <dd>{status.gmail_connected ? `Connected, read-only${status.gmail_address ? ` (${status.gmail_address})` : ''}` : 'Not connected'}</dd>
           <dt>Last checked</dt>
           <dd>
             {status.sync.last_sync ?? 'Never'}
@@ -69,11 +78,11 @@ export function Settings() {
               Disconnect Gmail
             </button>
           ) : (
-            status.oauth_configured && (
-              // Google sign-in must start with a full-page visit so the API can set its anti-CSRF state cookie.
-              <a className="btn" href={apiUrl('/api/auth/google/start')}>
+            status.oauth_configured &&
+            status.mode !== 'demo' && (
+              <button type="button" className="btn btn-primary" onClick={connect}>
                 Connect Gmail
-              </a>
+              </button>
             )
           )}
           <button type="button" className="btn" onClick={logout}>

@@ -13,6 +13,8 @@ import { Inbox } from './pages/Inbox'
 import { Security } from './pages/Security'
 import { Settings } from './pages/Settings'
 import { SignIn } from './pages/SignIn'
+import { readSupabaseLink } from './lib/supabaseLink'
+import { SupabaseLink } from './pages/SupabaseLink'
 import { Tasks } from './pages/Tasks'
 import { Today } from './pages/Today'
 
@@ -67,6 +69,7 @@ function Authed({ onSignOut }: { onSignOut: (reason?: string) => void }) {
 export default function App() {
   const [token, setToken] = useState(session.token)
   const [reason, setReason] = useState<string>()
+  const [emailLink, setEmailLink] = useState(readSupabaseLink)
 
   useEffect(
     () =>
@@ -77,16 +80,19 @@ export default function App() {
     [],
   )
 
-  const signIn = (t: string) => {
+  const signIn = useCallback((t: string) => {
+    setEmailLink(null)
     session.set(t)
     setReason(undefined)
     setToken(t)
-  }
+  }, [])
   const signOut = (why?: string) => {
     session.clear()
     setReason(why)
     setToken(null)
   }
+
+  if (emailLink) return <SupabaseLink params={emailLink} onToken={signIn} onDone={() => setEmailLink(null)} />
 
   return (
     <NoticeProvider>
