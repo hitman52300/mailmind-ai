@@ -4,10 +4,10 @@
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
   "rewrites": [
-    { "source": "/api/:path*", "destination": "https://BACKEND_HOST/api/:path*" },
-    { "source": "/about", "destination": "https://BACKEND_HOST/about" },
-    { "source": "/privacy", "destination": "https://BACKEND_HOST/privacy" },
-    { "source": "/terms", "destination": "https://BACKEND_HOST/terms" },
+    { "source": "/api/:path*", "destination": "https://mailmind-api-s5kw.onrender.com/api/:path*" },
+    { "source": "/about", "destination": "https://mailmind-api-s5kw.onrender.com/about" },
+    { "source": "/privacy", "destination": "https://mailmind-api-s5kw.onrender.com/privacy" },
+    { "source": "/terms", "destination": "https://mailmind-api-s5kw.onrender.com/terms" },
     { "source": "/((?!api/|assets/).*)", "destination": "/index.html" }
   ],
   "headers": [
