@@ -5,12 +5,14 @@ databases:
   - name: mailmind-db
     databaseName: mailmind
     user: mailmind
+    region: singapore
     plan: free                  # free PostgreSQL expires after 30 days; upgrade to basic-256mb to keep data
 
 services:
   - type: web
     name: mailmind-api
     runtime: docker
+    region: singapore
     dockerfilePath: ./Dockerfile
     plan: free                  # sleeps when idle; use starter for always-on
     healthCheckPath: /api/ready
