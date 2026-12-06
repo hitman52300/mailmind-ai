@@ -53,6 +53,8 @@ Backups: `docker compose exec db pg_dump -U mailmind mailmind > backup.sql`.
    - `MAILMIND_GOOGLE_CLIENT_SECRETS_JSON`: paste the whole OAuth client JSON (step 3).
    - `MAILMIND_GOOGLE_REDIRECT_URI`: `https://<service>.onrender.com/api/auth/google/callback`
    - `MAILMIND_UI_BASE_URL` and `MAILMIND_CORS_ORIGINS`: `https://<service>.onrender.com`
+   - `MAILMIND_SUPABASE_URL` and `MAILMIND_SUPABASE_PUBLISHABLE_KEY`: turn on email + password accounts
+     (Supabase Auth). In Supabase, set **Authentication → URL Configuration → Site URL** to the web UI.
    - Optional: `MAILMIND_ALLOWED_EMAILS` to restrict who can sign in, and `MAILMIND_LLM_PROVIDER=openai` with
      `MAILMIND_OPENAI_API_KEY` for LLM summaries and answers.
 4. Deploy. Check `https://<service>.onrender.com/api/health`.

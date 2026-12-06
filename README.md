@@ -90,6 +90,16 @@ The LLM is used for richer summaries, answers and structured extraction. Every L
 
 Scopes requested: `gmail.readonly` plus basic profile. `calendar.events` is added only if `MAILMIND_ENABLE_CALENDAR_WRITE=true`. OAuth tokens are encrypted with Fernet (`MAILMIND_TOKEN_ENCRYPTION_KEY`, or an auto-generated key in `data/secrets/token.key`) and are never logged or sent to the frontend. **Settings → Disconnect Gmail** revokes access and deletes the stored tokens, and **Settings → Data management** deletes everything stored for your account.
 
+## Email accounts (Supabase Auth)
+
+Instead of using their Google account as the login, people can create a MailMind account with email and password and then connect any Gmail inbox to it from **Today** or **Settings → Connect Gmail**.
+
+1. Create a [Supabase](https://supabase.com/) project. Under **Authentication → URL Configuration**, set the **Site URL** to your web UI (for example `https://mailmind-ai-frontend-chi.vercel.app`) and add it to **Redirect URLs**. Confirmation and password-reset emails link back there.
+2. Set `MAILMIND_SUPABASE_URL` (`https://<project-ref>.supabase.co`) and `MAILMIND_SUPABASE_PUBLISHABLE_KEY` (the publishable or legacy anon key) on the API, and `MAILMIND_FRONTEND_URL` to the web UI.
+3. The sign-in page now shows **Log in / Create an account / Forgot password**. The API talks to Supabase Auth; the browser never needs the Supabase SDK. Accounts are linked to MailMind users by Supabase user id, and an existing Google-sign-in account with the same confirmed email is reused.
+
+The Gmail address connected to an account can differ from its login email. Connecting a different Gmail inbox later clears the mail stored from the previous one.
+
 ## Running the API
 
 ```bash

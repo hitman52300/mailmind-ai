@@ -91,6 +91,11 @@ class Settings(BaseSettings):
     legal_effective_date: str = "2 December 2026"
     legal_jurisdiction: str = "India"
     enable_calendar_write: bool = False
+    # Supabase Auth (email + password accounts). When both are set, people sign up / log in with Supabase and
+    # then connect their own Gmail from Settings. The publishable (anon) key is public by design.
+    supabase_url: Optional[str] = None            # https://<project-ref>.supabase.co
+    supabase_publishable_key: Optional[str] = Field(default=None, repr=False)  # sb_publishable_... or legacy anon key
+    supabase_timeout_seconds: float = 15.0
     enable_gmail_send: bool = False  # MailMind never sends unless this is on AND the user confirms
     gmail_max_results: int = 200
     gmail_initial_sync_days: int = 30
@@ -132,6 +137,10 @@ class Settings(BaseSettings):
         if self.frontend_url and self.frontend_url.rstrip("/") not in origins:
             origins.append(self.frontend_url.rstrip("/"))
         return origins
+
+    @property
+    def supabase_enabled(self) -> bool:
+        return bool(self.supabase_url and self.supabase_publishable_key)
 
     @property
     def docs_enabled(self) -> bool:
