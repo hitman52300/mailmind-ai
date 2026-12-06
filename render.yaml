@@ -5,20 +5,18 @@ databases:
   - name: mailmind-db
     databaseName: mailmind
     user: mailmind
-    plan: basic-256mb
+    plan: free                  # free PostgreSQL expires after 30 days; upgrade to basic-256mb to keep data
 
 services:
   - type: web
-    name: mailmind
+    name: mailmind-api
     runtime: docker
     dockerfilePath: ./Dockerfile
-    plan: starter
+    plan: free                  # sleeps when idle; use starter for always-on
     healthCheckPath: /api/ready
     autoDeploy: true
-    disk:                       # keeps the vector index between deploys (it is rebuilt from the DB if missing)
-      name: mailmind-data
-      mountPath: /data
-      sizeGB: 1
+    # Free services have no disk: the vector index is rebuilt from the database on first use after each deploy.
+    # On a paid plan, add a disk to keep it:  disk: {name: mailmind-data, mountPath: /data, sizeGB: 1}
     envVars:
       - key: MAILMIND_ENVIRONMENT
         value: production
